@@ -155,8 +155,8 @@ export default function App() {
     });
   }, [currentVisual?.id, currentText.map(c => c.id).join(","), playhead, filter, zoom]);
 
-  function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource & { width: number; height: number }, w: number, h: number, scale = 1) {
-    const media = source as CanvasImageSource & { videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number };
+  function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource, w: number, h: number, scale = 1) {
+    const media = source as CanvasImageSource & { width?: number; height?: number; videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number };
     const sw = media.videoWidth || media.naturalWidth || media.width || w, sh = media.videoHeight || media.naturalHeight || media.height || h;
     const factor = Math.max(w / sw, h / sh) * scale;
     const dw = sw * factor, dh = sh * factor;
