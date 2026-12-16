@@ -28,7 +28,7 @@ export default function App() {
   const [filter, setFilter] = useState("none");
   const [ratio, setRatio] = useState("16:9");
   const [session, setSession] = useState<StudioSession | null>(null);
-  const [pds, setPds] = useState("https://bsky.social");
+  const [pds, setPds] = useState("https://pds.kelosocial.eu");
   const [identifier, setIdentifier] = useState("");
   const [appPassword, setAppPassword] = useState("");
   const [showLogin, setShowLogin] = useState(false);
