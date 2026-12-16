@@ -271,10 +271,19 @@ export default function App() {
             if (c.kind === "video") {
               const v = source as HTMLVideoElement;
               const desired = c.trimStart + time - c.start;
-              if (Math.abs(v.currentTime - desired) > .3) v.currentTime = desired;
-              if (v.readyState >= 2) drawCover(ctx, v, canvas.width, canvas.height);
+              videoElements.forEach((other, id) => { if (id !== c.id) other.pause(); });
+              if (v.paused) {
+                if (Math.abs(v.currentTime - desired) > .25) v.currentTime = desired;
+                void v.play().catch(() => undefined);
+              }
+              if (v.readyState >= 2) drawCover(ctx, v, canvas.width, canvas.height, zoom);
             } else drawCover(ctx, source as HTMLImageElement, canvas.width, canvas.height);
           }
+        }
+        if (filter !== "none") {
+          ctx.save(); ctx.globalCompositeOperation = "multiply";
+          ctx.fillStyle = filter === "warm" ? "rgba(255,145,65,.13)" : filter === "mono" ? "rgba(120,120,120,.2)" : "rgba(50,90,255,.13)";
+          ctx.fillRect(0,0,canvas.width,canvas.height); ctx.restore();
         }
         const overlay = textClips.filter(x => time >= x.start && time < x.start + x.duration);
         overlay.forEach(c => {
@@ -295,7 +304,7 @@ export default function App() {
           audioClips.forEach((c,i) => {
             const el = audioElements[i];
             const shouldPlay = elapsed >= c.start && elapsed < c.start + c.duration;
-            if (shouldPlay && el.paused) { el.currentTime = Math.max(0, elapsed-c.start); void el.play().catch(() => undefined); }
+            if (shouldPlay && el.paused) { el.currentTime = Math.max(0, c.trimStart + elapsed-c.start); void el.play().catch(() => undefined); }
             if (!shouldPlay && !el.paused) el.pause();
           });
           setExportProgress(Math.round(elapsed/total*100));
@@ -339,7 +348,7 @@ export default function App() {
     if (!session || !exported) return;
     setBusy(true); setError("");
     try {
-      const uri = await publishVideo(session, exported, postText);
+      const uri = await publishVideo(session, exported, postText, ratio === "9:16" ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 });
       setNotice("Publication envoyée sur votre compte. Référence : " + uri);
     } catch (e) { setError(e instanceof Error ? e.message : "Publication impossible."); }
     finally { setBusy(false); }
@@ -428,7 +437,7 @@ export default function App() {
           <div className="property-title"><span className={"media-icon "+active.kind}>{active.kind==="video"?<Video size={17}/>:active.kind==="audio"?<Music2 size={17}/>:active.kind==="image"?<ImagePlus size={17}/>:<Type size={17}/>}</span><b>{active.name}</b></div>
           <label>Position (secondes)<input type="number" min="0" step=".1" value={active.start} onChange={e=>updateClip(active.id,{start:Math.max(0,Number(e.target.value))})}/></label>
           <label>Durée (secondes)<input type="number" min=".1" step=".1" value={active.duration} onChange={e=>updateClip(active.id,{duration:Math.max(.1,Number(e.target.value))})}/></label>
-          {(active.kind==="video"||active.kind==="audio") && <><label>Début source (s)<input type="number" min="0" step=".1" value={active.trimStart} onChange={e=>updateClip(active.id,{trimStart:Math.max(0,Number(e.target.value))})}/></label><label>Fin source (s)<input type="number" min=".1" step=".1" value={active.trimEnd} onChange={e=>updateClip(active.id,{trimEnd:Math.max(active.trimStart+.1,Number(e.target.value))})}/></label></>}
+          {(active.kind==="video"||active.kind==="audio") && <><label>Début source (s)<input type="number" min="0" step=".1" value={active.trimStart} onChange={e=>{const value=Math.max(0,Number(e.target.value));updateClip(active.id,{trimStart:value,duration:Math.max(.1,active.trimEnd-value)});}}/></label><label>Fin source (s)<input type="number" min=".1" step=".1" value={active.trimEnd} onChange={e=>{const value=Math.max(active.trimStart+.1,Number(e.target.value));updateClip(active.id,{trimEnd:value,duration:Math.max(.1,value-active.trimStart)});}}/></label></>}
           {active.kind==="audio" && <label>Volume <input type="range" min="0" max="2" step=".05" value={active.volume??1} onChange={e=>updateClip(active.id,{volume:Number(e.target.value)})}/></label>}
           {active.kind==="text" && <><label>Texte<textarea value={active.text||""} onChange={e=>updateClip(active.id,{text:e.target.value,name:e.target.value||"Texte"})}/></label><label>Couleur<input type="color" value={active.color||"#ffffff"} onChange={e=>updateClip(active.id,{color:e.target.value})}/></label></>}
           <button className="button button-danger full" onClick={()=>removeClip(active.id)}><Trash2 size={15}/> Supprimer cet élément</button>

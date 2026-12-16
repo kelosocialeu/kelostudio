@@ -26,7 +26,7 @@ async function toMp4(file: Blob): Promise<Blob> {
   return new Blob([bytes], { type: "video/mp4" });
 }
 
-export async function publishVideo(session: StudioSession, file: Blob, text: string, videoService = "https://video.bsky.app") {
+export async function publishVideo(session: StudioSession, file: Blob, text: string, aspectRatio: { width: number; height: number }, videoService = "https://video.bsky.app") {
   if (!file.type.startsWith("video/")) throw new Error("Le fichier exporté n’est pas une vidéo.");
   if (file.size > 100 * 1024 * 1024) throw new Error("La vidéo dépasse la limite de 100 Mo.");
   const mp4 = await toMp4(file);
@@ -42,7 +42,7 @@ export async function publishVideo(session: StudioSession, file: Blob, text: str
   const record = await session.agent.com.atproto.repo.createRecord({
     repo: session.did, collection: "app.bsky.feed.post",
     record: { $type: "app.bsky.feed.post", text: text.trim(), createdAt: new Date().toISOString(),
-      embed: { $type: "app.bsky.embed.video", video: payload.blob, alt: "Vidéo créée avec Kelo Studio", aspectRatio: { width: 1920, height: 1080 } }
+      embed: { $type: "app.bsky.embed.video", video: payload.blob, alt: "Vidéo créée avec Kelo Studio", aspectRatio }
     }
   });
   return record.data.uri;
