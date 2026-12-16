@@ -119,12 +119,22 @@ export default function App() {
     if (!ctx) return;
     ctx.fillStyle = "#08090d";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    if (currentVisual?.kind === "image" && currentVisual.url) {
-      const image = new Image();
-      image.onload = () => drawCover(ctx, image, canvas.width, canvas.height, zoom);
-      image.src = currentVisual.url;
-    } else if (currentVisual?.kind === "video" && previewVideo.current && previewVideo.current.readyState >= 2) {
-      drawCover(ctx, previewVideo.current!, canvas.width, canvas.height, zoom);
+    if (currentVisual) {
+      const elapsed = playhead - currentVisual.start;
+      const fadeIn = Math.max(0, currentVisual.fadeIn || 0);
+      const fadeOut = Math.max(0, currentVisual.fadeOut || 0);
+      const alphaIn = fadeIn ? clamp(elapsed / fadeIn, 0, 1) : 1;
+      const alphaOut = fadeOut ? clamp((currentVisual.duration - elapsed) / fadeOut, 0, 1) : 1;
+      ctx.save();
+      ctx.globalAlpha = Math.min(alphaIn, alphaOut);
+      if (currentVisual.kind === "image" && currentVisual.url) {
+        const image = new Image();
+        image.onload = () => drawCover(ctx, image, canvas.width, canvas.height, zoom);
+        image.src = currentVisual.url;
+      } else if (currentVisual.kind === "video" && previewVideo.current && previewVideo.current.readyState >= 2) {
+        drawCover(ctx, previewVideo.current, canvas.width, canvas.height, zoom);
+      }
+      ctx.restore();
     }
     if (filter !== "none") {
       ctx.save(); ctx.globalCompositeOperation = "multiply";
@@ -274,6 +284,13 @@ export default function App() {
         if (c) {
           const source = c.kind === "video" ? videoElements.get(c.id) : imageElements.get(c.id);
           if (source) {
+            const elapsed = time - c.start;
+            const fadeIn = Math.max(0, c.fadeIn || 0);
+            const fadeOut = Math.max(0, c.fadeOut || 0);
+            const alphaIn = fadeIn ? clamp(elapsed / fadeIn, 0, 1) : 1;
+            const alphaOut = fadeOut ? clamp((c.duration - elapsed) / fadeOut, 0, 1) : 1;
+            ctx.save();
+            ctx.globalAlpha = Math.min(alphaIn, alphaOut);
             if (c.kind === "video") {
               const v = source as HTMLVideoElement;
               const desired = c.trimStart + time - c.start;
@@ -283,7 +300,8 @@ export default function App() {
                 void v.play().catch(() => undefined);
               }
               if (v.readyState >= 2) drawCover(ctx, v, canvas.width, canvas.height, zoom);
-            } else drawCover(ctx, source as HTMLImageElement, canvas.width, canvas.height);
+            } else drawCover(ctx, source as HTMLImageElement, canvas.width, canvas.height, zoom);
+            ctx.restore();
           }
         }
         if (filter !== "none") {
