@@ -276,7 +276,8 @@ export default function App() {
           imageElements.set(c.id, img);
         }
       }
-      if (audioContext?.state === "suspended") await audioContext.resume();\n      audioElements.forEach((el, i) => { const c = audioClips[i]; el.currentTime = c.trimStart; el.playbackRate = 1; if (c.start === 0) void el.play().catch(() => undefined); });
+      if (audioContext?.state === "suspended") await audioContext.resume();
+      audioElements.forEach((el, i) => { const c = audioClips[i]; el.currentTime = c.trimStart; el.playbackRate = 1; if (c.start === 0) void el.play().catch(() => undefined); });
       const total = Math.max(0.1, duration);
       const frame = async (time: number) => {
         ctx.fillStyle = "#08090d"; ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -462,7 +463,8 @@ export default function App() {
           <label>Position (secondes)<input type="number" min="0" step=".1" value={active.start} onChange={e=>updateClip(active.id,{start:Math.max(0,Number(e.target.value))})}/></label>
           <label>Durée (secondes)<input type="number" min=".1" step=".1" value={active.duration} onChange={e=>updateClip(active.id,{duration:Math.max(.1,Number(e.target.value))})}/></label>
           {(active.kind==="video"||active.kind==="audio") && <><label>Début source (s)<input type="number" min="0" step=".1" value={active.trimStart} onChange={e=>{const value=Math.max(0,Number(e.target.value));updateClip(active.id,{trimStart:value,duration:Math.max(.1,active.trimEnd-value)});}}/></label><label>Fin source (s)<input type="number" min=".1" step=".1" value={active.trimEnd} onChange={e=>{const value=Math.max(active.trimStart+.1,Number(e.target.value));updateClip(active.id,{trimEnd:value,duration:Math.max(.1,value-active.trimStart)});}}/></label></>}
-          {(active.kind==="audio" || active.kind==="video") && <label>Volume <input type="range" min="0" max="2" step=".05" value={active.volume??1} onChange={e=>updateClip(active.id,{volume:Number(e.target.value)})}/></label>}\n          {(active.kind==="video" || active.kind==="image") && <><label>Fondu entrant (s)<input type="number" min="0" max="5" step=".1" value={active.fadeIn??0} onChange={e=>updateClip(active.id,{fadeIn:clamp(Number(e.target.value),0,5)})}/></label><label>Fondu sortant (s)<input type="number" min="0" max="5" step=".1" value={active.fadeOut??0} onChange={e=>updateClip(active.id,{fadeOut:clamp(Number(e.target.value),0,5)})}/></label></>}
+          {(active.kind==="audio" || active.kind==="video") && <label>Volume <input type="range" min="0" max="2" step=".05" value={active.volume??1} onChange={e=>updateClip(active.id,{volume:Number(e.target.value)})}/></label>}
+          {(active.kind==="video" || active.kind==="image") && <><label>Fondu entrant (s)<input type="number" min="0" max="5" step=".1" value={active.fadeIn??0} onChange={e=>updateClip(active.id,{fadeIn:clamp(Number(e.target.value),0,5)})}/></label><label>Fondu sortant (s)<input type="number" min="0" max="5" step=".1" value={active.fadeOut??0} onChange={e=>updateClip(active.id,{fadeOut:clamp(Number(e.target.value),0,5)})}/></label></>}
           {active.kind==="text" && <><label>Texte<textarea value={active.text||""} onChange={e=>updateClip(active.id,{text:e.target.value,name:e.target.value||"Texte"})}/></label><label>Couleur<input type="color" value={active.color||"#ffffff"} onChange={e=>updateClip(active.id,{color:e.target.value})}/></label></>}
           <button className="button button-danger full" onClick={()=>removeClip(active.id)}><Trash2 size={15}/> Supprimer cet élément</button>
         </div> : <div className="properties-empty"><WandSparkles size={24}/><b>Aucun élément sélectionné</b><span>Sélectionnez un clip dans la timeline pour modifier ses propriétés.</span></div>}
