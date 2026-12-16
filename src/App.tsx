@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AudioLines, Check, ChevronDown, Clapperboard, Download, Film, ImagePlus,
+  AudioLines, Check, Clapperboard, Download, Film, ImagePlus,
   LogIn, LogOut, Music2, Pause, Play, Plus, Scissors, Settings2, Split,
-  Trash2, Type, Upload, Video, Volume2, WandSparkles
+  Trash2, Type, Upload, Video, WandSparkles
 } from "lucide-react";
 import { connectToPds, publishVideo, type StudioSession } from "./lib/atproto";
 
@@ -44,6 +44,7 @@ export default function App() {
   const previewAudio = useRef<HTMLAudioElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
+  const objectUrls = useRef<string[]>([]);
   const startedAt = useRef(0);
   const startPosition = useRef(0);
 
@@ -57,7 +58,7 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      clips.forEach(c => { if (c.url) URL.revokeObjectURL(c.url); });
+      objectUrls.current.forEach(url => URL.revokeObjectURL(url));
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   // URLs belong to the current in-memory editing session.
@@ -122,7 +123,7 @@ export default function App() {
       const image = new Image();
       image.onload = () => drawCover(ctx, image, canvas.width, canvas.height, zoom);
       image.src = currentVisual.url;
-    } else if (currentVisual?.kind === "video" && previewVideo.current?.readyState! >= 2) {
+    } else if (currentVisual?.kind === "video" && previewVideo.current && previewVideo.current.readyState >= 2) {
       drawCover(ctx, previewVideo.current!, canvas.width, canvas.height, zoom);
     }
     if (filter !== "none") {
@@ -145,7 +146,8 @@ export default function App() {
   }, [currentVisual?.id, currentText.map(c => c.id).join(","), playhead, filter, zoom]);
 
   function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource & { width: number; height: number }, w: number, h: number, scale = 1) {
-    const sw = source.width || w, sh = source.height || h;
+    const media = source as CanvasImageSource & { videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number };
+    const sw = media.videoWidth || media.naturalWidth || media.width || w, sh = media.videoHeight || media.naturalHeight || media.height || h;
     const factor = Math.max(w / sw, h / sh) * scale;
     const dw = sw * factor, dh = sh * factor;
     ctx.drawImage(source, (w-dw)/2, (h-dh)/2, dw, dh);
@@ -153,10 +155,13 @@ export default function App() {
 
   async function importFiles(files: FileList | File[]) {
     const incoming = Array.from(files);
+    let videoEnd = visual.reduce((end, c) => Math.max(end, c.start + c.duration), 0);
+    let audioEnd = audioClips.reduce((end, c) => Math.max(end, c.start + c.duration), 0);
     for (const file of incoming) {
       const kind: Kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : file.type.startsWith("image/") ? "image" : "text";
       if (kind === "text") continue;
       const url = URL.createObjectURL(file);
+      objectUrls.current.push(url);
       let mediaDuration = 5;
       if (kind === "video" || kind === "audio") {
         mediaDuration = await new Promise<number>(resolve => {
@@ -167,8 +172,8 @@ export default function App() {
           media.src = url;
         });
       }
-      const lane = kind === "audio" ? audioClips : visual;
-      const start = lane.reduce((end, c) => Math.max(end, c.start + c.duration), 0);
+      const start = kind === "audio" ? audioEnd : videoEnd;
+      if (kind === "audio") audioEnd += mediaDuration; else videoEnd += mediaDuration;
       const clip: Clip = { id: uid(), kind, name: file.name, file, url, start, duration: Math.max(.1, mediaDuration), trimStart: 0, trimEnd: mediaDuration, volume: 1 };
       setClips(prev => [...prev, clip]);
       setSelected(clip.id);
