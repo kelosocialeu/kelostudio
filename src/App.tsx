@@ -226,7 +226,7 @@ export default function App() {
     let audioDestination: MediaStreamAudioDestinationNode | null = null;
     const audioElements: HTMLAudioElement[] = [];
     try {
-      if (audioClips.length) {
+      if (audioClips.length || visual.some(c => c.kind === "video")) {
         audioContext = new AudioContext();
         audioDestination = audioContext.createMediaStreamDestination();
         audioClips.forEach(c => {
@@ -253,6 +253,12 @@ export default function App() {
         if (c.kind === "video" && c.url) {
           const v = document.createElement("video"); v.src = c.url; v.muted = true; v.preload = "auto"; v.playsInline = true;
           await new Promise<void>(resolve => { v.onloadedmetadata = () => resolve(); v.onerror = () => resolve(); v.load(); });
+          if (audioContext && audioDestination) {
+            v.muted = false;
+            const source = audioContext.createMediaElementSource(v);
+            const gain = audioContext.createGain(); gain.gain.value = clamp(c.volume ?? 1, 0, 2);
+            source.connect(gain).connect(audioDestination);
+          }
           videoElements.set(c.id, v);
         } else if (c.kind === "image" && c.url) {
           const img = new Image(); img.src = c.url;
