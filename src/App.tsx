@@ -4,8 +4,7 @@ import {
   LogIn, LogOut, Music2, Pause, Play, Plus, Scissors, Settings2, Split,
   Trash2, Type, Upload, Video, WandSparkles
 } from "lucide-react";
-import QRCode from "qrcode";
-import { connectToAccount, connectWithKeloIdSession, publishVideo, type StudioSession } from "./lib/atproto";
+import { connectToAccount, publishVideo, type StudioSession } from "./lib/atproto";
 
 type Kind = "video" | "image" | "audio" | "text";
 type Clip = {
@@ -32,12 +31,8 @@ export default function App() {
   const [identifier, setIdentifier] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
   const [authFactorToken, setAuthFactorToken] = useState("");
-  const [loginMode, setLoginMode] = useState<"password" | "qr">("password");
-  const [qrImage, setQrImage] = useState("");
-  const [qrLoginCode, setQrLoginCode] = useState("");
-  const [qrExpiresAt, setQrExpiresAt] = useState(0);
-  const qrCancelled = useRef(false);
-  const [showLogin, setShowLogin] = useState(false);
+  const [profileAvatar, setProfileAvatar] = useState("");
+  const [showLogin, setShowLogin] = useState(true);
   const [postText, setPostText] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -370,45 +365,15 @@ export default function App() {
     setBusy(true); setError("");
     try {
       const result = await connectToAccount(identifier, accountPassword, authFactorToken);
-      setSession(result); setAccountPassword(""); setAuthFactorToken(""); setShowLogin(false);
+      setSession(result);
+      try {
+        const profile = await result.agent.api.app.bsky.actor.getProfile({ actor: result.did });
+        setProfileAvatar(profile.data.avatar || "");
+      } catch { setProfileAvatar(""); }
+      setAccountPassword(""); setAuthFactorToken(""); setShowLogin(false);
       setNotice("Connecté à @" + result.handle + ". Session conservée uniquement en mémoire dans cet onglet.");
     } catch (e) { setError(e instanceof Error ? e.message : "Connexion impossible."); }
     finally { setBusy(false); }
-  }
-  async function startKeloIdLogin() {
-    setBusy(true); setError(""); qrCancelled.current = false; setQrImage(""); setQrLoginCode("");
-    try {
-      const createdResponse = await fetch("https://kelosocial.eu/api/kelo-id/login/qr/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      const created = await createdResponse.json();
-      if (!createdResponse.ok || !created.id || !created.clientState || !created.qrPayload) throw new Error(created.error || "Impossible de créer le QR Kelo ID.");
-      const image = await QRCode.toDataURL(String(created.qrPayload), { width: 240, margin: 2, color: { dark: "#111111", light: "#ffffff" } });
-      setQrImage(image); setQrLoginCode(String(created.loginCode || "")); setQrExpiresAt(Number(new Date(created.expiresAt || Date.now() + 120000)));
-      setNotice("Scannez ce QR avec l’application Kelo ID.");
-      const expires = Number(new Date(created.expiresAt || Date.now() + 120000));
-      while (!qrCancelled.current && Date.now() < expires) {
-        await new Promise(resolve => window.setTimeout(resolve, 2000));
-        if (qrCancelled.current) break;
-        const url = new URL("https://kelosocial.eu/api/kelo-id/login/qr/status");
-        url.searchParams.set("id", String(created.id)); url.searchParams.set("clientState", String(created.clientState));
-        const response = await fetch(url, { cache: "no-store" });
-        const status = await response.json();
-        if (!response.ok) throw new Error(status.error || "Vérification Kelo ID impossible.");
-        if (status.status === "approved") {
-          const nextSession = await connectWithKeloIdSession(status.session);
-          if (!qrCancelled.current) {
-            setSession(nextSession); setShowLogin(false); setQrImage(""); setQrLoginCode("");
-            setNotice("Connexion Kelo ID réussie : @" + nextSession.handle + ".");
-          }
-          return;
-        }
-        if (status.status === "expired" || status.status === "rejected" || status.status === "cancelled") throw new Error("La demande Kelo ID a expiré ou a été refusée.");
-      }
-      if (!qrCancelled.current) setError("Le QR Kelo ID a expiré. Créez une nouvelle demande.");
-    } catch (e) { if (!qrCancelled.current) setError(e instanceof Error ? e.message : "Connexion Kelo ID impossible."); }
-    finally { if (!qrCancelled.current) setBusy(false); }
-  }
-  function cancelKeloIdLogin() {
-    qrCancelled.current = true; setQrImage(""); setQrLoginCode(""); setBusy(false);
   }
   async function publish() {
     if (!session || !exported) return;
@@ -422,30 +387,34 @@ export default function App() {
 
   return <div className="studio">
     <header className="topbar">
-      <a className="brand" href="#" aria-label="Kelo Studio"><span className="brand-mark">K</span><span>kelo<span className="brand-light">studio</span></span></a>
+      <div className="top-left"><a className="brand" href="#" aria-label="Kelo Studio"><span className="brand-mark">K</span><span>kelo<span className="brand-light">studio</span></span></a>
+        {session && <div className="profile-bubble" title={"Connecté : @" + session.handle}>{profileAvatar ? <img src={profileAvatar} alt={"Photo de profil de @" + session.handle}/> : <span>{session.handle.slice(0,1).toUpperCase()}</span>}<span className="profile-handle">@{session.handle}</span></div>}
+      </div>
       <div className="top-actions">
         <span className="privacy"><span className="privacy-dot"/> Montage local · sans base de données</span>
-        {session ? <button className="account-chip" onClick={() => { qrCancelled.current = true; setSession(null); }}><Check size={15}/> @{session.handle}<LogOut size={15}/></button> :
-          <button className="button button-outline" onClick={() => setShowLogin(v => !v)}><LogIn size={16}/> Connexion AT Protocol</button>}
+        {session ? <button className="button button-outline" onClick={() => { setSession(null); setProfileAvatar(""); setShowLogin(true); setError(""); }}><LogOut size={15}/> Déconnexion</button> :
+          <button className="button button-outline" onClick={() => setShowLogin(true)}><LogIn size={16}/> Connexion</button>}
         <button className="button button-primary" disabled={exporting || !visual.length} onClick={() => void exportMovie()}>{exporting ? <><span className="spinner"/> Export {exportProgress}%</> : <><Download size={16}/> Exporter</>}</button>
       </div>
     </header>
 
-    {showLogin && <section className="login-panel login-panel-expanded">
-      <div className="login-intro"><b>Connexion à Kelo Social</b><p>Connectez-vous avec les mêmes identifiants que sur Kelo Social. Votre session reste dans cet onglet et n'est pas enregistrée par Kelo Studio.</p>
-        <div className="login-mode"><button className={loginMode === "password" ? "active" : ""} onClick={() => { cancelKeloIdLogin(); setLoginMode("password"); }}>E-mail / identifiant</button><button className={loginMode === "qr" ? "active" : ""} onClick={() => setLoginMode("qr")}>Kelo ID · QR</button></div>
-      </div>
-      {loginMode === "password" ? <>
-        <label>Adresse e-mail ou identifiant AT Protocol<input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="vous@exemple.be ou vous.kelosocial.eu" autoComplete="username"/></label>
-        <label>Mot de passe<input type="password" value={accountPassword} onChange={e => setAccountPassword(e.target.value)} placeholder="Mot de passe de votre compte" autoComplete="current-password"/></label>
-        <label>Code de vérification (si demandé)<input value={authFactorToken} onChange={e => setAuthFactorToken(e.target.value)} placeholder="Code reçu par e-mail"/></label>
-        <div className="login-actions"><button className="button button-primary" disabled={busy || !identifier || !accountPassword} onClick={() => void login()}>{busy ? "Connexion…" : "Se connecter"}</button><button className="button button-ghost" onClick={() => setShowLogin(false)}>Annuler</button></div>
-      </> : <div className="kelo-qr-login">
-        {!qrImage ? <><p>Scannez le QR avec votre application Kelo ID pour vous connecter à votre compte Kelo Social.</p><button className="button button-primary" disabled={busy} onClick={() => void startKeloIdLogin()}>{busy ? "Création du QR…" : "Générer mon QR Kelo ID"}</button></> :
-          <><img src={qrImage} alt="QR de connexion Kelo ID"/><b>Scannez avec Kelo ID</b><span>Vous pouvez aussi saisir ce code dans l'application :</span><strong>{qrLoginCode}</strong><small>En attente de confirmation…</small><button className="button button-ghost" onClick={cancelKeloIdLogin}>Annuler</button></>}
-      </div>}
-    </section>}
-
+    {showLogin && !session && <div className="login-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setShowLogin(false); }}>
+      <section className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <button className="login-close" aria-label="Fermer" onClick={() => setShowLogin(false)}>×</button>
+        <span className="login-logo">K</span>
+        <h2 id="login-title">Connexion à Kelo Social</h2>
+        <p>Utilisez les mêmes identifiants que sur Kelo Social. Votre session reste uniquement dans cet onglet.</p>
+        <form className="login-form" onSubmit={e => { e.preventDefault(); void login(); }}>
+          <label>Adresse e-mail ou identifiant AT Protocol<input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="vous@exemple.be ou vous.kelosocial.eu" autoComplete="username" required/></label>
+          <label>Mot de passe<input type="password" value={accountPassword} onChange={e => setAccountPassword(e.target.value)} placeholder="Mot de passe de votre compte" autoComplete="current-password" required/></label>
+          <label>Code de vérification (si demandé)<input value={authFactorToken} onChange={e => setAuthFactorToken(e.target.value)} placeholder="Code reçu par e-mail" autoComplete="one-time-code"/></label>
+          {error && <p className="login-error">{error}</p>}
+          <button className="button button-primary full" type="submit" disabled={busy || !identifier || !accountPassword}>{busy ? "Connexion…" : "Se connecter"}</button>
+        </form>
+        <small>Connexion sécurisée via AT Protocol · Aucun compte Kelo Studio requis</small>
+      </section>
+    </div>}
+    
     <main className="workspace">
       <aside className="media-panel">
         <div className="panel-heading"><span>MÉDIATHÈQUE</span><button className="icon-button" onClick={() => fileInput.current?.click()} title="Importer"><Plus size={18}/></button></div>
