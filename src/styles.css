@@ -23,3 +23,22 @@
 .kelo-qr-login small{color:#8f91a0}
 @media(max-width:850px){.login-panel-expanded{grid-template-columns:1fr 1fr}.login-intro{grid-column:1/-1}}
 @media(max-width:560px){.login-panel-expanded{grid-template-columns:1fr}.login-intro{grid-column:auto}}
+
+.top-left{display:flex;align-items:center;gap:14px;min-width:0}
+.profile-bubble{display:flex;align-items:center;gap:8px;max-width:230px;padding:5px 11px 5px 5px;border:1px solid #343744;border-radius:999px;background:#20222c;color:#f2f3f8;font-size:11px}
+.profile-bubble img,.profile-bubble>span:first-child{width:32px;height:32px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,#2563ff,#8b5cff);display:grid;place-items:center;font-weight:700;color:#fff}
+.profile-handle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.login-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(5,6,12,.78);backdrop-filter:blur(8px)}
+.login-modal{position:relative;width:min(440px,100%);padding:30px;border:1px solid #383b4b;border-radius:20px;background:linear-gradient(160deg,#20222d,#171820);box-shadow:0 28px 100px #000b;text-align:center}
+.login-close{position:absolute;top:12px;right:14px;width:32px;height:32px;border:0;border-radius:50%;background:#ffffff0d;color:#c5c7d2;font-size:24px;line-height:1}
+.login-logo{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 15px;border-radius:16px;background:linear-gradient(135deg,#2563ff,#8b5cff);font:700 30px 'Space Grotesk';color:white}
+.login-modal h2{margin:0;color:#fff;font:700 22px 'Space Grotesk'}
+.login-modal>p{margin:9px auto 22px;max-width:330px;color:#a6a8b5;font-size:12px;line-height:1.6}
+.login-form{display:flex;flex-direction:column;gap:13px;text-align:left}
+.login-form label{display:flex;flex-direction:column;gap:7px;color:#c4c6d1;font-size:11px}
+.login-form input{width:100%;padding:12px 13px;border:1px solid #3c3f4d;border-radius:9px;background:#11131a;color:#fff;outline:none;font-size:13px}
+.login-form input:focus{border-color:#687bff;box-shadow:0 0 0 3px #687bff20}
+.login-form .button{margin-top:5px;padding:12px;font-size:13px}
+.login-modal>small{display:block;margin-top:18px;color:#7f8291;font-size:10px}
+.login-error{margin:0;color:#ff9da7;font-size:11px;line-height:1.5}
+@media(max-width:700px){.top-left{gap:8px}.profile-bubble{max-width:145px;padding-right:8px}.profile-handle{max-width:85px}.login-modal{padding:26px 20px}}
