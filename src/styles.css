@@ -11,3 +11,15 @@
 @media(max-width:1100px){.workspace{grid-template-columns:190px minmax(0,1fr)}.properties-panel{grid-column:1/-1;border-left:0;border-top:1px solid #292a34}.properties-content{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}.property-title{grid-column:1/-1}.properties-empty{min-height:120px}.properties-bottom{display:grid;grid-template-columns:1fr 1fr}.login-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.login-panel>div:first-child{grid-column:1/-1}}
 @media(max-width:700px){.topbar{height:auto;min-height:60px;padding:10px 12px;flex-wrap:wrap}.brand{font-size:18px}.top-actions{gap:6px}.privacy{display:none}.top-actions .button{padding:8px;font-size:10px}.workspace{display:flex;flex-direction:column}.media-panel{border-right:0;border-bottom:1px solid #292a34}.media-panel .panel-heading{height:40px}.import-card{margin:9px 12px;padding:12px;flex-direction:row;justify-content:center}.import-card small{display:none}.media-list{display:flex;flex-direction:row;overflow-x:auto;padding-bottom:9px}.media-item{width:190px;flex:none}.empty-media{display:none}.panel-foot{display:none}.preview-stage{min-height:230px;padding:12px}.preview-frame{width:100%}.preview-frame.portrait{height:min(48vh,480px)}.timeline-head{align-items:flex-start;flex-direction:column}.timeline-buttons{flex-wrap:wrap}.timeline-footer{font-size:8px}.properties-content{display:flex}.properties-panel{order:3}.bottom-bar{align-items:flex-start;flex-direction:column}.bottom-actions{width:100%;flex-wrap:wrap}.bottom-actions .button{flex:1}.login-panel{grid-template-columns:1fr;margin:10px}.login-panel>div:first-child{grid-column:auto}.login-actions{justify-content:flex-start}.publish-drawer{bottom:12px;right:12px}.transport{padding:0 10px;gap:7px}.timecode{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+.login-panel-expanded{grid-template-columns:minmax(220px,1fr) minmax(240px,1.4fr) minmax(240px,1.4fr);align-items:start}
+.login-intro p,.kelo-qr-login p{max-width:480px;color:#a6a8b5;font-size:11px;line-height:1.6}
+.login-mode{display:flex;gap:7px;margin-top:12px}
+.login-mode button{border:1px solid #3b3d4b;border-radius:8px;background:#242630;color:#c7c8d2;padding:8px 11px;font-size:11px}
+.login-mode button.active{border-color:#6578ff;background:#2c3150;color:#fff}
+.login-panel-expanded>label{margin-bottom:5px}
+.kelo-qr-login{display:flex;flex-direction:column;align-items:flex-start;gap:9px;color:#b9bbc7;font-size:11px}
+.kelo-qr-login img{width:180px;height:180px;padding:8px;border-radius:10px;background:#fff}
+.kelo-qr-login strong{font:700 18px ui-monospace,monospace;letter-spacing:2px;color:#fff}
+.kelo-qr-login small{color:#8f91a0}
+@media(max-width:850px){.login-panel-expanded{grid-template-columns:1fr 1fr}.login-intro{grid-column:1/-1}}
+@media(max-width:560px){.login-panel-expanded{grid-template-columns:1fr}.login-intro{grid-column:auto}}
