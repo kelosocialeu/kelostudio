@@ -260,7 +260,7 @@ export default function App() {
           imageElements.set(c.id, img);
         }
       }
-      audioElements.forEach((el, i) => { const c = audioClips[i]; el.currentTime = 0; el.playbackRate = 1; if (c.start === 0) void el.play().catch(() => undefined); });
+      if (audioContext?.state === "suspended") await audioContext.resume();\n      audioElements.forEach((el, i) => { const c = audioClips[i]; el.currentTime = c.trimStart; el.playbackRate = 1; if (c.start === 0) void el.play().catch(() => undefined); });
       const total = Math.max(0.1, duration);
       const frame = async (time: number) => {
         ctx.fillStyle = "#08090d"; ctx.fillRect(0,0,canvas.width,canvas.height);

@@ -32,4 +32,4 @@ Aucune base de données, aucun compte Kelo Studio, aucune sauvegarde de projet. 
 
 ## Limites à valider avant production
 
-Le premier moteur utilise les API médias du navigateur et exporte en WebM et convertit en MP4 côté navigateur au moment de publier. Les transitions avancées, les sous-titres automatiques, les effets accélérés par GPU et les tests multi-navigateurs restent à compléter. Le navigateur doit rester ouvert pendant l'export.
+Le premier moteur utilise les API médias du navigateur et exporte en WebM. La conversion MP4, les transitions avancées, les sous-titres automatiques, les effets accélérés par GPU et les tests multi-navigateurs restent à compléter. Le navigateur doit rester ouvert pendant l'export.
