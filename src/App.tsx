@@ -25,7 +25,6 @@ export default function App() {
   const clipHistory = useHistoryState<Clip[]>([]);
   const { state: clips, setState: setClips, replaceState: replaceClips, undo, redo, beginBatch, endBatch, canUndo, canRedo } = clipHistory;
   const [selected, setSelected] = useState<string | null>(null);
-  const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected);
   const [timelineDrag, setTimelineDrag] = useState<TimelineDrag | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
   const [snapEnabled, setSnapEnabled] = useState(true);
@@ -48,6 +47,7 @@ export default function App() {
   const [exportFileBase, setExportFileBase] = useState("kelo-studio");
   const [filter, setFilter] = useState("none");
   const [ratio, setRatio] = useState("16:9");
+  const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected, trackControls, ratio, setTrackControls, setRatio);
   const [session, setSession] = useState<StudioSession | null>(null);
   const [identifier, setIdentifier] = useState("");
   const [accountPassword, setAccountPassword] = useState("");

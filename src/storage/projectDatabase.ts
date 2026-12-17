@@ -1,16 +1,18 @@
-import type { Clip } from "../state/projectModel";
+import type { Clip, TrackControlState } from "../state/projectModel";
 
 const DB_NAME = "kelo-studio-local";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const PROJECT_KEY = "current-project";
 
 type StoredClip = Omit<Clip, "file" | "url"> & { blob?: Blob };
 type StoredProject = {
   id: string;
-  version: 1;
+  version: 1 | 2;
   updatedAt: number;
   selected: string | null;
   clips: StoredClip[];
+  trackControls?: TrackControlState;
+  ratio?: string;
 };
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -31,7 +33,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function loadLocalProject(): Promise<{ clips: Clip[]; selected: string | null } | null> {
+export async function loadLocalProject(): Promise<{ clips: Clip[]; selected: string | null; trackControls?: TrackControlState; ratio?: string } | null> {
   const database = await openDatabase();
   try {
     const record = await new Promise<StoredProject | undefined>((resolve, reject) => {
@@ -39,19 +41,23 @@ export async function loadLocalProject(): Promise<{ clips: Clip[]; selected: str
       request.onsuccess = () => resolve(request.result as StoredProject | undefined);
       request.onerror = () => reject(request.error);
     });
-    if (!record || record.version !== 1) return null;
+    if (!record || (record.version !== 1 && record.version !== 2)) return null;
     const clips: Clip[] = record.clips.map(({ blob, ...clip }) => {
       if (!blob) return clip as Clip;
       const file = new File([blob], clip.name, { type: blob.type || "application/octet-stream" });
       return { ...clip, file, url: URL.createObjectURL(file) } as Clip;
     });
-    return { clips, selected: record.selected };
+    return { clips, selected: record.selected, trackControls: record.trackControls, ratio: record.ratio };
   } finally {
     database.close();
   }
 }
 
-export async function saveLocalProject(clips: Clip[], selected: string | null): Promise<void> {
+export async function saveLocalProject(
+  clips: Clip[],
+  selected: string | null,
+  settings: { trackControls: TrackControlState; ratio: string },
+): Promise<void> {
   const database = await openDatabase();
   try {
     const storedClips: StoredClip[] = await Promise.all(clips.map(async clip => {
@@ -67,10 +73,12 @@ export async function saveLocalProject(clips: Clip[], selected: string | null): 
     }));
     const record: StoredProject = {
       id: PROJECT_KEY,
-      version: 1,
+      version: 2,
       updatedAt: Date.now(),
       selected,
       clips: storedClips,
+      trackControls: settings.trackControls,
+      ratio: settings.ratio,
     };
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction("projects", "readwrite");

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import type { Clip } from "./projectModel";
+import type { Clip, TrackControlState } from "./projectModel";
 import { loadLocalProject, saveLocalProject } from "../storage/projectDatabase";
 
 export function useProjectPersistence(
@@ -8,6 +8,10 @@ export function useProjectPersistence(
   replaceClips: (clips: Clip[]) => void,
   selected: string | null,
   setSelected: Dispatch<SetStateAction<string | null>>,
+  trackControls: TrackControlState,
+  ratio: string,
+  setTrackControls: Dispatch<SetStateAction<TrackControlState>>,
+  setRatio: Dispatch<SetStateAction<string>>,
 ) {
   const [ready, setReady] = useState(false);
   const restoredUrls = useRef<string[]>([]);
@@ -23,6 +27,8 @@ export function useProjectPersistence(
         restoredUrls.current = project.clips.flatMap(clip => clip.url ? [clip.url] : []);
         replaceClips(project.clips);
         setSelected(project.selected);
+        if (project.trackControls) setTrackControls(project.trackControls);
+        if (project.ratio) setRatio(project.ratio);
       }
       setReady(true);
     }).catch(() => setReady(true));
@@ -30,17 +36,17 @@ export function useProjectPersistence(
       cancelled = true;
       restoredUrls.current.forEach(url => URL.revokeObjectURL(url));
     };
-  }, [replaceClips, setSelected]);
+  }, [replaceClips, setSelected, setTrackControls, setRatio]);
 
   useEffect(() => {
     if (!ready) return;
     const timeout = window.setTimeout(() => {
-      void saveLocalProject(clips, selected).catch(error => {
+      void saveLocalProject(clips, selected, { trackControls, ratio }).catch(error => {
         console.warn("Kelo Studio: sauvegarde locale impossible", error);
       });
     }, 650);
     return () => window.clearTimeout(timeout);
-  }, [clips, selected, ready]);
+  }, [clips, selected, trackControls, ratio, ready]);
 
   return ready;
 }
