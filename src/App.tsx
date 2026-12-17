@@ -282,8 +282,8 @@ export default function App() {
     setClips(prev => prev.filter(c => c.id !== id));
     if (selected === id) setSelected(null);
   }
-  function addText() {
-    const clip: Clip = { id: uid(), kind: "text", name: textDraft || "Texte", text: textDraft || "Texte", start: playhead, duration: 3, trimStart: 0, trimEnd: 3, color: "#ffffff", fontSize: 68, fontFamily: "Inter, Arial, sans-serif", fontWeight: "bold", textAlign: "center", outlineColor: "#000000", outlineWidth: 7, opacity: 1, animation: "none", textBackground: "transparent" };
+  function addText(content = textDraft) {
+    const clip: Clip = { id: uid(), kind: "text", name: content || "Texte", text: content || "Texte", start: playhead, duration: 3, trimStart: 0, trimEnd: 3, color: "#ffffff", fontSize: 68, fontFamily: "Inter, Arial, sans-serif", fontWeight: "bold", textAlign: "center", outlineColor: "#000000", outlineWidth: 7, opacity: 1, animation: "none", textBackground: "transparent" };
     setClips(prev => [...prev, clip]); setSelected(clip.id); setExported(null);
   }
   function toggleTrackControl(kind: "video" | "audio" | "text", key: "locked" | "hidden" | "muted") {
@@ -303,7 +303,7 @@ export default function App() {
   }
 
   function splitSelected() {
-    if (!active || active.kind === "text" || playhead <= active.start + .05 || playhead >= active.start + active.duration - .05) return;
+    if (!active || active.kind === "text" || trackControls.video.locked || playhead <= active.start + .05 || playhead >= active.start + active.duration - .05) return;
     const leftDuration = playhead - active.start;
     const rightDuration = active.duration - leftDuration;
     const right: Clip = { ...active, id: uid(), name: active.name + " (suite)", start: playhead, duration: rightDuration, trimStart: active.trimStart + leftDuration, trimEnd: active.trimEnd };
@@ -311,7 +311,7 @@ export default function App() {
     setClips(prev => [...prev, right]); setSelected(right.id);
   }
   function moveClip(id: string, delta: number) {
-    const c = clips.find(x => x.id === id); if (!c) return;
+    const c = clips.find(x => x.id === id); if (!c || trackControls[c.kind === "video" || c.kind === "image" ? "video" : c.kind].locked) return;
     const lane = clips.filter(x => x.kind === c.kind).sort((a,b) => a.start-b.start);
     const index = lane.findIndex(x => x.id === id), target = lane[index + delta];
     if (!target) return;
@@ -492,7 +492,7 @@ export default function App() {
     if (!session || !exported) return;
     setBusy(true); setError("");
     try {
-      const uri = await publishVideo(session, exported, postText, ratio === "9:16" ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 });
+      const outputHeight = exportResolution === "720p" ? 720 : exportResolution === "4k" ? 2160 : 1080;\n      const outputRatio = ratio === "9:16" ? { width: Math.round(outputHeight * 9 / 16), height: outputHeight } : { width: Math.round(outputHeight * 16 / 9), height: outputHeight };\n      const uri = await publishVideo(session, exported, postText, outputRatio);
       setNotice("Publication envoyée sur votre compte. Référence : " + uri);
     } catch (e) { setError(e instanceof Error ? e.message : "Publication impossible."); }
     finally { setBusy(false); }
