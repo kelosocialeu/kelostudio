@@ -20,7 +20,10 @@ Build de production : `npm run build`.
 - Prévisualisation, formats paysage 16:9 et portrait 9:16.
 - Export local WebM ou MP4, avec choix de résolution (720p, 1080p, 4K) et fréquence (24, 30 ou 60 FPS), selon les capacités du navigateur.
 - Sauvegarde automatique du projet et des médias dans IndexedDB.
-- Historique Annuler / Rétablir (Ctrl+Z / Ctrl+Y), magnétisme de timeline et contrôles de verrouillage, visibilité et mute des pistes.\n- Manipulation directe des éléments sur l’aperçu, redimensionnement, guides d’alignement et effets colorimétriques par clip.\n- Bibliothèque de fonds unis et dégradés, enregistrement vocal local et détection de marqueurs rythmiques audio.\n- Navigation latérale par catégories : médias, audio, texte, transitions, effets et stickers.
+- Historique Annuler / Rétablir (Ctrl+Z / Ctrl+Y), magnétisme de timeline et contrôles de verrouillage, visibilité et mute des pistes.
+- Manipulation directe des éléments sur l’aperçu, redimensionnement, guides d’alignement et effets colorimétriques par clip.
+- Bibliothèque de fonds unis et dégradés, enregistrement vocal local et détection de marqueurs rythmiques audio.
+- Navigation latérale par catégories : médias, audio, texte, transitions, effets et stickers.
 - Connexion AT Protocol avec mot de passe d'application ; session gardée uniquement en mémoire de l'onglet.
 - Publication vidéo via le service vidéo AT Protocol puis création d'un post sur le compte connecté.
 
