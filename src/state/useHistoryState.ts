@@ -16,8 +16,10 @@ export function useHistoryState<T>(initialValue: T) {
       ? (action as (value: T) => T)(previous)
       : action;
     if (Object.is(previous, next)) return;
-    past.current = [...past.current.slice(-(HISTORY_LIMIT - 1)), previous];
-    future.current = [];
+    if (!batchStart.current) {
+      past.current = [...past.current.slice(-(HISTORY_LIMIT - 1)), previous];
+      future.current = [];
+    }
     stateRef.current = next;
     setReactState(next);
     setRevision(value => value + 1);
@@ -69,6 +71,8 @@ export function useHistoryState<T>(initialValue: T) {
     replaceState,
     undo,
     redo,
+    beginBatch,
+    endBatch,
     canUndo: past.current.length > 0 && revision >= 0,
     canRedo: future.current.length > 0 && revision >= 0,
   };
