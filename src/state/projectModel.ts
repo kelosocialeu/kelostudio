@@ -64,3 +64,20 @@ export type StudioProject = {
   clips: Clip[];
   updatedAt: number;
 };
+
+export type TrackKind = "video" | "audio" | "text";
+export type TrackControlState = Record<TrackKind, {
+  locked: boolean;
+  hidden: boolean;
+  muted: boolean;
+}>;
+export type TimelineDrag = {
+  id: string;
+  startX: number;
+  start: number;
+  duration: number;
+  trimStart: number;
+  laneWidth: number;
+  timelineDuration: number;
+  mode: "move" | "left" | "right";
+};

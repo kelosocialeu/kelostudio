@@ -8,6 +8,8 @@ import { connectToAccount, publishVideo, convertToMp4, type StudioSession } from
 import { ExportModal } from "./components/export/ExportModal";
 import { StudioToolNavigation, type StudioTool } from "./components/layout/StudioToolNavigation";
 import { PropertiesPanel } from "./components/properties/PropertiesPanel";
+import { TimelinePanel } from "./components/timeline/TimelinePanel";
+import type { TimelineDrag, TrackControlState } from "./state/projectModel";
 
 import type { Clip, ClipKind as Kind } from "./state/projectModel";
 import { useHistoryState } from "./state/useHistoryState";
@@ -24,11 +26,11 @@ export default function App() {
   const { state: clips, setState: setClips, replaceState: replaceClips, undo, redo, beginBatch, endBatch, canUndo, canRedo } = clipHistory;
   const [selected, setSelected] = useState<string | null>(null);
   const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected);
-  const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
+  const [timelineDrag, setTimelineDrag] = useState<TimelineDrag | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [activeTool, setActiveTool] = useState<StudioTool>("media");
-  const [trackControls, setTrackControls] = useState({
+  const [trackControls, setTrackControls] = useState<TrackControlState>({
     video: { locked: false, hidden: false, muted: false },
     audio: { locked: false, hidden: false, muted: false },
     text: { locked: false, hidden: false, muted: false },
@@ -682,37 +684,30 @@ export default function App() {
           <button className="icon-button" title="Ajouter un texte" onClick={()=>addText()}><Type size={18}/></button>
           <button className="icon-button" title="Couper la séquence sélectionnée" onClick={splitSelected} disabled={!active || active.kind==="text"}><Scissors size={18}/></button>
         </div>
-        <section className="timeline">
-          <div className="timeline-head"><div><b>Timeline multipiste</b><span>{fmt(duration)} · {clips.length} éléments</span></div><div className="timeline-buttons">
-            <button className="button button-small" onClick={() => fileInput.current?.click()}><Plus size={14}/> Média</button>
-            <button className="button button-small" onClick={()=>addText()}><Type size={14}/> Texte</button>
-            <button className="button button-small" onClick={splitSelected} disabled={!active || active.kind==="text"}><Split size={14}/> Scinder</button>
-          </div></div>
-          <div className="timeline-scroll">
-            <div className="timeline-ruler"><span>PISTE</span><div className="ruler-track" style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>{Array.from({length:Math.max(5,Math.ceil(duration/5)+1)},(_,i)=><span key={i} style={{left:`${(i*5/Math.max(duration,5))*100}%`}}>{fmt(i*5)}</span>)}</div></div>
-            {(["video","audio","text"] as const).map(kind => <div className="track-row" key={kind}>
-              <div className="track-label">
-                <span className="track-label-name">{kind==="video"?<><Video size={14}/> Vidéo</>:kind==="audio"?<><AudioLines size={14}/> Audio</>:<><Type size={14}/> Texte</>}</span>
-                <span className="track-controls">
-                  <button title={trackControls[kind].locked ? "Déverrouiller la piste" : "Verrouiller la piste"} onClick={()=>toggleTrackControl(kind,"locked")}>{trackControls[kind].locked?<Lock size={12}/>:<Unlock size={12}/>}</button>
-                  <button title={trackControls[kind].hidden ? "Afficher la piste" : "Masquer la piste"} onClick={()=>toggleTrackControl(kind,"hidden")}>{trackControls[kind].hidden?<EyeOff size={12}/>:<Eye size={12}/>}</button>
-                  {kind !== "text" && <button title={trackControls[kind].muted ? "Activer le son" : "Couper le son"} onClick={()=>toggleTrackControl(kind,"muted")}>{trackControls[kind].muted?<VolumeX size={12}/>:<Volume2 size={12}/>}</button>}
-                </span>
-              </div>
-              <div className={"track-lane "+(trackControls[kind].hidden?"track-hidden":"")} style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
-                {kind === "audio" && beatMarkers.map((time,index)=><i key={"beat-"+index} className="beat-marker" style={{left:`${time/Math.max(duration,5)*100}%`}} title={fmt(time)}/>)}
-                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if(trackControls[kind].locked || (e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;beginBatch();beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
-                  <i className="clip-handle left" onPointerDown={e=>{if(trackControls[kind].locked)return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
-                  <span>{c.kind==="text"?c.text:c.name}</span>
-                  <div className="clip-controls"><button onClick={e=>{e.stopPropagation();moveClip(c.id,-1)}} title="Déplacer avant">‹</button><button onClick={e=>{e.stopPropagation();moveClip(c.id,1)}} title="Déplacer après">›</button></div>
-                  <i className="clip-handle right" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"right"});setSelected(c.id);}}/>
-                </div>)}
-                <button className="playhead-line" style={{left:`${playhead/Math.max(duration,5)*100}%`}} onClick={()=>setPlayhead(playhead)} aria-label="Curseur de lecture"/>
-              </div>
-            </div>)}
-          </div>
-          <div className="timeline-footer"><span>Glissez les clips. Tirez leurs bords pour ajuster la durée.</span><div className="timeline-tools"><button className={"timeline-tool "+(snapEnabled?"active":"")} onClick={()=>setSnapEnabled(value=>!value)} title="Activer ou désactiver le magnétisme">⌁ Magnétisme {snapEnabled?"ON":"OFF"}</button><button className="timeline-tool" onClick={()=>setTimelineScale(1)} title="Ajuster la timeline à l'écran">Ajuster</button><label className="timeline-zoom">Zoom <input type="range" min=".5" max="3" step=".1" value={timelineScale} onChange={e=>setTimelineScale(Number(e.target.value))}/></label></div><span>{exportFps} FPS export</span></div>
-        </section>
+        <TimelinePanel
+          clips={clips}
+          duration={duration}
+          timelineScale={timelineScale}
+          setTimelineScale={setTimelineScale}
+          snapEnabled={snapEnabled}
+          setSnapEnabled={setSnapEnabled}
+          exportFps={exportFps}
+          fileInput={fileInput}
+          addText={addText}
+          splitSelected={splitSelected}
+          active={active}
+          selected={selected}
+          setSelected={setSelected}
+          trackControls={trackControls}
+          toggleTrackControl={toggleTrackControl}
+          playhead={playhead}
+          setPlayhead={setPlayhead}
+          beatMarkers={beatMarkers}
+          setTimelineDrag={setTimelineDrag}
+          beginBatch={beginBatch}
+          moveClip={moveClip}
+          fmt={fmt}
+        />
       </section>
 
       <PropertiesPanel active={active} updateClip={updateClip} removeClip={removeClip} volume={volume} setVolume={setVolume} zoom={zoom} setZoom={setZoom}/>
