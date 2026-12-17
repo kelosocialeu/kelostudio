@@ -7,7 +7,8 @@ export function useHistoryState<T>(initialValue: T) {
   const [state, setReactState] = useState<T>(initialValue);
   const stateRef = useRef(state);
   const past = useRef<T[]>([]);
-  const future = useRef<T[]>([]);\n  const batchStart = useRef<{ value: T } | null>(null);
+  const future = useRef<T[]>([]);
+  const batchStart = useRef<{ value: T } | null>(null);
   const [revision, setRevision] = useState(0);
 
   const setState = useCallback<Dispatch<SetStateAction<T>>>((action) => {
