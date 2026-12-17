@@ -35,12 +35,12 @@ export function StudioMediaPanel(props: Props) {
   return <aside className="media-panel">
     <div className="panel-heading"><span>{activeTool === "media" ? "MÉDIAS" : activeTool === "audio" ? "AUDIO" : activeTool === "text" ? "TEXTE" : activeTool === "transitions" ? "TRANSITIONS" : activeTool === "effects" ? "EFFETS" : "STICKERS"}</span><button className="icon-button" onClick={() => fileInput.current?.click()} title="Importer"><Plus size={18}/></button></div>
     <StudioToolNavigation activeTool={activeTool} onChange={setActiveTool}/>
+    <input ref={fileInput} hidden type="file" accept={activeTool === "audio" ? "audio/*" : "video/*,audio/*,image/*"} multiple onChange={e => { if (e.target.files) void importFiles(e.target.files); e.target.value = ""; }}/>
     {(activeTool === "media" || activeTool === "audio") && <>
       <button className="import-card" onClick={() => fileInput.current?.click()}><Upload size={23}/><b>{activeTool === "audio" ? "Importer des sons" : "Importer des médias"}</b><small>{activeTool === "audio" ? "Musique et effets sonores" : "Vidéo, audio et images"}</small></button>
       {activeTool === "audio" && <button className={"voice-record-button "+(recording?"recording":"")} onClick={recording ? stopVoiceRecording : startVoiceRecording}>{recording ? "■ Arrêter l'enregistrement" : "● Enregistrer avec le micro"}</button>}
       {activeTool === "audio" && <button className="beat-detect-button" disabled={!active || active.kind !== "audio"} onClick={detectSelectedBeats}>Détecter les battements du clip sélectionné</button>}
       {activeTool === "media" && <div className="background-presets"><span>Fonds de couleur</span><button onClick={()=>addBackground("black")}>Noir</button><button onClick={()=>addBackground("white")}>Blanc</button><button onClick={()=>addBackground("blue")}>Bleu</button><button onClick={()=>addBackground("violet")}>Dégradé</button></div>}
-      <input ref={fileInput} hidden type="file" accept={activeTool === "audio" ? "audio/*" : "video/*,audio/*,image/*"} multiple onChange={e => { if (e.target.files) void importFiles(e.target.files); e.target.value = ""; }}/>
       <div className="media-list">
         {clips.filter(c => activeTool === "audio" ? c.kind === "audio" : c.kind !== "audio").map(c => <button key={c.id} className={"media-item " + (selected===c.id?"is-selected":"")} onClick={() => setSelected(c.id)}>
           <span className={"media-icon "+c.kind}>{c.kind==="video"?<Video size={16}/>:c.kind==="audio"?<Music2 size={16}/>:c.kind==="image"?<ImagePlus size={16}/>:<Type size={16}/>}</span>
