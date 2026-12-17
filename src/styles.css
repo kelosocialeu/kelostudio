@@ -115,3 +115,10 @@
 .timeline-tool{padding:5px 8px;border:1px solid #393b48;border-radius:6px;background:#22242d;color:#aeb0bd;font-size:9px}
 .timeline-tool.active{border-color:#6578ff;background:#2c3150;color:#e4e8ff}
 @media(max-width:700px){.timeline-footer{align-items:flex-start;flex-direction:column}.timeline-tools{width:100%;justify-content:space-between}}
+
+.voice-record-button{margin:0 12px 10px;padding:10px;border:1px solid #73414a;border-radius:8px;background:#3a2229;color:#ffb6c0;font-size:10px;font-weight:700}
+.voice-record-button.recording{background:#7d2634;border-color:#e35a6c;color:#fff;animation:recordPulse 1.2s ease-in-out infinite alternate}
+@keyframes recordPulse{from{box-shadow:0 0 0 #e35a6c00}to{box-shadow:0 0 14px #e35a6c77}}
+.background-presets{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 10px}
+.background-presets span{width:100%;color:#9294a4;font-size:9px}
+.background-presets button{flex:1;min-width:40px;padding:6px 4px;border:1px solid #393b48;border-radius:6px;background:#22242d;color:#d9dbe5;font-size:9px}

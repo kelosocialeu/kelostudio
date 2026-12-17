@@ -49,6 +49,7 @@ export default function App() {
   const [showLogin, setShowLogin] = useState(true);
   const [postText, setPostText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [volume, setVolume] = useState(1);
@@ -62,6 +63,9 @@ export default function App() {
   const objectUrls = useRef<string[]>([]);
   const startedAt = useRef(0);
   const startPosition = useRef(0);
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<BlobPart[]>([]);
   const canvasDragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number;originScale:number;originFontSize:number;mode:"move"|"resize"} | null>(null);
   const [alignmentGuides, setAlignmentGuides] = useState({ x: false, y: false });
 
@@ -100,6 +104,8 @@ export default function App() {
   useEffect(() => {
     return () => {
       objectUrls.current.forEach(url => URL.revokeObjectURL(url));
+      voiceRecorderRef.current?.stop();
+      voiceStreamRef.current?.getTracks().forEach(track => track.stop());
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   // URLs belong to the current in-memory editing session.
@@ -289,7 +295,61 @@ export default function App() {
     const clip: Clip = { id: uid(), kind: "text", name: content || "Texte", text: content || "Texte", start: playhead, duration: 3, trimStart: 0, trimEnd: 3, color: "#ffffff", fontSize: 68, fontFamily: "Inter, Arial, sans-serif", fontWeight: "bold", textAlign: "center", outlineColor: "#000000", outlineWidth: 7, opacity: 1, animation: "none", textBackground: "transparent" };
     setClips(prev => [...prev, clip]); setSelected(clip.id); setExported(null);
   }
-  function toggleTrackControl(kind: "video" | "audio" | "text", key: "locked" | "hidden" | "muted") {
+  async function startVoiceRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || !("MediaRecorder" in window)) {
+      setError("L'enregistrement vocal n'est pas pris en charge par ce navigateur.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceStreamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      voiceChunksRef.current = [];
+      recorder.ondataavailable = event => { if (event.data.size) voiceChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+        const file = new File([blob], "voix-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension, { type: blob.type });
+        void importFiles([file]);
+        stream.getTracks().forEach(track => track.stop());
+        voiceStreamRef.current = null;
+        voiceRecorderRef.current = null;
+        setRecording(false);
+      };
+      voiceRecorderRef.current = recorder;
+      recorder.start(250);
+      setRecording(true);
+      setError("");
+      setNotice("Enregistrement vocal en cours…");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Accès au microphone refusé.");
+      voiceStreamRef.current?.getTracks().forEach(track => track.stop());
+      voiceStreamRef.current = null;
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop();
+  }
+
+  function addBackground(kind: "black" | "white" | "blue" | "violet") {
+    const fills: Record<typeof kind, string> = {
+      black: "#08090d",
+      white: "#ffffff",
+      blue: "url(#kelo-blue)",
+      violet: "url(#kelo-violet)",
+    };
+    const gradients = kind === "blue"
+      ? '<defs><linearGradient id="kelo-blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2563ff"/><stop offset="1" stop-color="#00b4d8"/></linearGradient></defs>'
+      : kind === "violet"
+        ? '<defs><linearGradient id="kelo-violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2563ff"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs>'
+        : "";
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">' + gradients + '<rect width="100%" height="100%" fill="' + fills[kind] + '"/></svg>';
+    const file = new File([new Blob([svg], { type: "image/svg+xml" })], "fond-" + kind + ".svg", { type: "image/svg+xml" });
+    void importFiles([file]);
+  }
+
+    function toggleTrackControl(kind: "video" | "audio" | "text", key: "locked" | "hidden" | "muted") {
     setTrackControls(previous => ({ ...previous, [kind]: { ...previous[kind], [key]: !previous[kind][key] } }));
   }
 
@@ -328,8 +388,9 @@ export default function App() {
     setExporting(true); setError(""); setExportProgress(0); setPlaying(false);
     const canvas = document.createElement("canvas");
     const outputHeight = exportResolution === "720p" ? 720 : exportResolution === "4k" ? 2160 : 1080;
-    canvas.width = ratio === "9:16" ? Math.round(outputHeight * 9 / 16) : Math.round(outputHeight * 16 / 9);
-    canvas.height = outputHeight;
+    const outputWidth = exportResolution === "720p" ? 1280 : exportResolution === "4k" ? 3840 : 1920;
+    canvas.width = ratio === "9:16" ? outputHeight : outputWidth;
+    canvas.height = ratio === "9:16" ? outputWidth : outputHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) { setExporting(false); setError("Impossible de préparer le rendu vidéo."); return; }
     const stream = canvas.captureStream(exportFps);
@@ -497,7 +558,8 @@ export default function App() {
     setBusy(true); setError("");
     try {
       const outputHeight = exportResolution === "720p" ? 720 : exportResolution === "4k" ? 2160 : 1080;
-      const outputRatio = ratio === "9:16" ? { width: Math.round(outputHeight * 9 / 16), height: outputHeight } : { width: Math.round(outputHeight * 16 / 9), height: outputHeight };
+      const outputWidth = exportResolution === "720p" ? 1280 : exportResolution === "4k" ? 3840 : 1920;
+      const outputRatio = ratio === "9:16" ? { width: outputHeight, height: outputWidth } : { width: outputWidth, height: outputHeight };
       const uri = await publishVideo(session, exported, postText, outputRatio);
       setNotice("Publication envoyée sur votre compte. Référence : " + uri);
     } catch (e) { setError(e instanceof Error ? e.message : "Publication impossible."); }
@@ -568,6 +630,8 @@ export default function App() {
         </nav>
         {(activeTool === "media" || activeTool === "audio") && <>
           <button className="import-card" onClick={() => fileInput.current?.click()}><Upload size={23}/><b>{activeTool === "audio" ? "Importer des sons" : "Importer des médias"}</b><small>{activeTool === "audio" ? "Musique et effets sonores" : "Vidéo, audio et images"}</small></button>
+          {activeTool === "audio" && <button className={"voice-record-button "+(recording?"recording":"")} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()}>{recording ? "■ Arrêter l'enregistrement" : "● Enregistrer avec le micro"}</button>}
+          {activeTool === "media" && <div className="background-presets"><span>Fonds de couleur</span><button onClick={()=>addBackground("black")}>Noir</button><button onClick={()=>addBackground("white")}>Blanc</button><button onClick={()=>addBackground("blue")}>Bleu</button><button onClick={()=>addBackground("violet")}>Dégradé</button></div>}
           <input ref={fileInput} hidden type="file" accept={activeTool === "audio" ? "audio/*" : "video/*,audio/*,image/*"} multiple onChange={e => { if (e.target.files) void importFiles(e.target.files); e.target.value = ""; }}/>
           <div className="media-list">
             {clips.filter(c => activeTool === "audio" ? c.kind === "audio" : c.kind !== "audio").map(c => <button key={c.id} className={"media-item " + (selected===c.id?"is-selected":"")} onClick={() => setSelected(c.id)}>
