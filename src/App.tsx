@@ -136,6 +136,7 @@ export default function App() {
       const animation = currentVisual.animation || "none";
       const anim = animation === "fade" ? clamp(elapsed / .45, 0, 1) : animation === "pop" ? .75 + .25 * clamp(elapsed / .35, 0, 1) : 1;
       ctx.globalAlpha = Math.min(alphaIn, alphaOut) * (currentVisual.opacity ?? 1) * anim;
+      ctx.filter = currentVisual.effect === "mono" ? "grayscale(1)" : currentVisual.effect === "warm" ? "sepia(.35) saturate(1.3)" : currentVisual.effect === "vintage" ? "sepia(.55) contrast(.9)" : currentVisual.effect === "cool" ? "hue-rotate(15deg) saturate(.9)" : currentVisual.effect === "blur" ? "blur(2px)" : "none";
       ctx.translate(canvas.width / 2 + (currentVisual.x ?? 0) * canvas.width / 100, canvas.height / 2 + (currentVisual.y ?? 0) * canvas.height / 100);
       ctx.rotate((currentVisual.rotation ?? 0) * Math.PI / 180);
       if (currentVisual.kind === "image" && currentVisual.url) {
@@ -312,6 +313,7 @@ export default function App() {
             const alphaOut = fadeOut ? clamp((c.duration - elapsed) / fadeOut, 0, 1) : 1;
             ctx.save();
             ctx.globalAlpha = Math.min(alphaIn, alphaOut) * (c.opacity ?? 1);
+            ctx.filter = c.effect === "mono" ? "grayscale(1)" : c.effect === "warm" ? "sepia(.35) saturate(1.3)" : c.effect === "vintage" ? "sepia(.55) contrast(.9)" : c.effect === "cool" ? "hue-rotate(15deg) saturate(.9)" : c.effect === "blur" ? "blur(2px)" : "none";
             ctx.translate(canvas.width / 2 + (c.x ?? 0) * canvas.width / 100, canvas.height / 2 + (c.y ?? 0) * canvas.height / 100);
             ctx.rotate((c.rotation ?? 0) * Math.PI / 180);
             if (c.kind === "video") {
@@ -517,6 +519,7 @@ export default function App() {
             <label>Position horizontale<input type="range" min="-50" max="50" value={active.x ?? 0} onChange={e=>updateClip(active.id,{x:Number(e.target.value)})}/></label>
             <label>Position verticale<input type="range" min="-50" max="50" value={active.y ?? 0} onChange={e=>updateClip(active.id,{y:Number(e.target.value)})}/></label>
             <label>Animation d'entrée<select value={active.animation ?? "none"} onChange={e=>updateClip(active.id,{animation:e.target.value as Clip["animation"]})}><option value="none">Aucune</option><option value="fade">Fondu</option><option value="pop">Zoom dynamique</option><option value="slide">Glissement</option></select></label>
+            <label>Effet visuel<select value={active.effect ?? "none"} onChange={e=>updateClip(active.id,{effect:e.target.value as Clip["effect"]})}><option value="none">Original</option><option value="warm">Chaud</option><option value="mono">Noir et blanc</option><option value="cool">Froid</option><option value="vintage">Vintage</option><option value="blur">Flou</option></select></label>
           </>}
           {(active.kind==="audio" || active.kind==="video") && <label>Vitesse · {active.speed ?? 1}×<input type="range" min=".25" max="3" step=".05" value={active.speed ?? 1} onChange={e=>updateClip(active.id,{speed:Number(e.target.value)})}/></label>}
           {active.kind==="text" && <>
