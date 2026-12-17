@@ -252,6 +252,10 @@ export default function App() {
   }
 
   function updateClip(id: string, patch: Partial<Clip>) {
+    const target = clips.find(clip => clip.id === id);
+    if (!target) return;
+    const track = target.kind === "video" || target.kind === "image" ? "video" : target.kind;
+    if (trackControls[track].locked) return;
     setClips(prev => prev.map(c => c.id === id ? { ...c, ...patch } : c));
     setExported(null);
   }
