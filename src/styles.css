@@ -1,3 +1,5 @@
 .flip-controls{display:flex;gap:6px;flex-wrap:wrap}
 .property-checkbox{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between}
 .property-checkbox input{accent-color:#7772ff}
+
+.property-subheading{margin:8px 0 2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a9a7c7}
