@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioLines, Check, Clapperboard, Download, Film, ImagePlus,
   LogIn, LogOut, Music2, Pause, Play, Plus, Scissors, Settings2, Split,
-  Trash2, Type, Upload, Video, WandSparkles, Undo2, Redo2
+  Trash2, Type, Upload, Video, WandSparkles, Undo2, Redo2, Lock, Unlock, Eye, EyeOff, VolumeX, Volume2
 } from "lucide-react";
 import { connectToAccount, publishVideo, convertToMp4, type StudioSession } from "./lib/atproto";
 
@@ -21,6 +21,12 @@ export default function App() {
   const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected);
   const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
+  const [activeTool, setActiveTool] = useState<"media" | "audio" | "text" | "transitions" | "effects" | "stickers">("media");
+  const [trackControls, setTrackControls] = useState({
+    video: { locked: false, hidden: false, muted: false },
+    audio: { locked: false, hidden: false, muted: false },
+    text: { locked: false, hidden: false, muted: false },
+  });
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -58,9 +64,9 @@ export default function App() {
 
   const duration = useMemo(() => Math.max(0, ...clips.map(c => c.start + c.duration)), [clips]);
   const active = clips.find(c => c.id === selected) ?? null;
-  const visual = clips.filter(c => c.kind === "video" || c.kind === "image").sort((a,b) => a.start-b.start);
-  const audioClips = clips.filter(c => c.kind === "audio");
-  const textClips = clips.filter(c => c.kind === "text");
+  const visual = clips.filter(c => (c.kind === "video" || c.kind === "image") && !trackControls.video.hidden).sort((a,b) => a.start-b.start);
+  const audioClips = clips.filter(c => c.kind === "audio" && !trackControls.audio.hidden);
+  const textClips = clips.filter(c => c.kind === "text" && !trackControls.text.hidden);
   const currentVisual = visual.find(c => playhead >= c.start && playhead < c.start + c.duration) ?? null;
   const currentText = textClips.filter(c => playhead >= c.start && playhead < c.start + c.duration);
 
@@ -127,10 +133,10 @@ export default function App() {
     if (audio.src !== track.url) { audio.src = track.url || ""; audio.load(); }
     const t = track.trimStart + (playhead - track.start) * (track.speed ?? 1);
     if (Math.abs(audio.currentTime - t) > 0.4) audio.currentTime = t;
-    audio.volume = clamp((track.volume ?? 1) * volume, 0, 1);
+    audio.volume = trackControls.audio.muted ? 0 : clamp((track.volume ?? 1) * volume, 0, 1);
     audio.playbackRate = track.speed ?? 1;
     if (playing) void audio.play().catch(() => undefined); else audio.pause();
-  }, [audioClips, playhead, playing, volume]);
+  }, [audioClips, playhead, playing, volume, trackControls.audio.muted]);
 
   useEffect(() => {
     if (!timelineDrag) return;
@@ -280,6 +286,22 @@ export default function App() {
     const clip: Clip = { id: uid(), kind: "text", name: textDraft || "Texte", text: textDraft || "Texte", start: playhead, duration: 3, trimStart: 0, trimEnd: 3, color: "#ffffff", fontSize: 68, fontFamily: "Inter, Arial, sans-serif", fontWeight: "bold", textAlign: "center", outlineColor: "#000000", outlineWidth: 7, opacity: 1, animation: "none", textBackground: "transparent" };
     setClips(prev => [...prev, clip]); setSelected(clip.id); setExported(null);
   }
+  function toggleTrackControl(kind: "video" | "audio" | "text", key: "locked" | "hidden" | "muted") {
+    setTrackControls(previous => ({ ...previous, [kind]: { ...previous[kind], [key]: !previous[kind][key] } }));
+  }
+
+  function applyTransition(kind: "in" | "out" | "crossfade") {
+    if (!active || (active.kind !== "video" && active.kind !== "image")) return;
+    if (kind === "in") updateClip(active.id, { fadeIn: 0.6 });
+    else if (kind === "out") updateClip(active.id, { fadeOut: 0.6 });
+    else {
+      const next = visual.filter(clip => clip.id !== active.id && clip.start >= active.start + active.duration - 0.05).sort((a,b) => a.start-b.start)[0];
+      updateClip(active.id, { fadeOut: 0.6 });
+      if (next) updateClip(next.id, { fadeIn: 0.6 });
+      else setNotice("Fondu de sortie appliqué. Sélectionnez le clip suivant pour compléter le fondu croisé.");
+    }
+  }
+
   function splitSelected() {
     if (!active || active.kind === "text" || playhead <= active.start + .05 || playhead >= active.start + active.duration - .05) return;
     const leftDuration = playhead - active.start;
@@ -318,7 +340,7 @@ export default function App() {
           const element = new Audio(c.url);
           element.crossOrigin = "anonymous"; element.preload = "auto"; element.volume = 1;
           const source = audioContext!.createMediaElementSource(element);
-          const gain = audioContext!.createGain(); gain.gain.value = clamp(c.volume ?? 1, 0, 2);
+          const gain = audioContext!.createGain(); gain.gain.value = trackControls.audio.muted ? 0 : clamp(c.volume ?? 1, 0, 2);
           source.connect(gain).connect(audioDestination!);
           audioElements.push(element);
         });
@@ -343,7 +365,7 @@ export default function App() {
           if (audioContext && audioDestination) {
             v.muted = false;
             const source = audioContext.createMediaElementSource(v);
-            const gain = audioContext.createGain(); gain.gain.value = clamp(c.volume ?? 1, 0, 2);
+            const gain = audioContext.createGain(); gain.gain.value = trackControls.video.muted ? 0 : clamp(c.volume ?? 1, 0, 2);
             source.connect(gain).connect(audioDestination);
           }
           videoElements.set(c.id, v);
@@ -529,16 +551,30 @@ export default function App() {
     </div>}
     <main className="workspace">
       <aside className="media-panel">
-        <div className="panel-heading"><span>MÉDIATHÈQUE</span><button className="icon-button" onClick={() => fileInput.current?.click()} title="Importer"><Plus size={18}/></button></div>
-        <button className="import-card" onClick={() => fileInput.current?.click()}><Upload size={23}/><b>Importer des médias</b><small>Vidéo, audio et images</small></button>
-        <input ref={fileInput} hidden type="file" accept="video/*,audio/*,image/*" multiple onChange={e => { if (e.target.files) void importFiles(e.target.files); e.target.value = ""; }}/>
-        <div className="media-list">
-          {clips.map(c => <button key={c.id} className={"media-item " + (selected===c.id?"is-selected":"")} onClick={() => setSelected(c.id)}>
-            <span className={"media-icon "+c.kind}>{c.kind==="video"?<Video size={16}/>:c.kind==="audio"?<Music2 size={16}/>:c.kind==="image"?<ImagePlus size={16}/>:<Type size={16}/>}</span>
-            <span className="media-name">{c.name}</span><small>{fmt(c.duration)}</small>
-          </button>)}
-          {!clips.length && <div className="empty-media">Vos médias apparaîtront ici.</div>}
-        </div>
+        <div className="panel-heading"><span>{activeTool === "media" ? "MÉDIAS" : activeTool === "audio" ? "AUDIO" : activeTool === "text" ? "TEXTE" : activeTool === "transitions" ? "TRANSITIONS" : activeTool === "effects" ? "EFFETS" : "STICKERS"}</span><button className="icon-button" onClick={() => fileInput.current?.click()} title="Importer"><Plus size={18}/></button></div>
+        <nav className="studio-tools" aria-label="Outils du studio">
+          <button className={activeTool==="media"?"active":""} onClick={()=>setActiveTool("media")}><Film size={16}/> Médias</button>
+          <button className={activeTool==="audio"?"active":""} onClick={()=>setActiveTool("audio")}><Music2 size={16}/> Audio</button>
+          <button className={activeTool==="text"?"active":""} onClick={()=>setActiveTool("text")}><Type size={16}/> Texte</button>
+          <button className={activeTool==="transitions"?"active":""} onClick={()=>setActiveTool("transitions")}><Split size={16}/> Transitions</button>
+          <button className={activeTool==="effects"?"active":""} onClick={()=>setActiveTool("effects")}><WandSparkles size={16}/> Effets</button>
+          <button className={activeTool==="stickers"?"active":""} onClick={()=>setActiveTool("stickers")}><ImagePlus size={16}/> Stickers</button>
+        </nav>
+        {(activeTool === "media" || activeTool === "audio") && <>
+          <button className="import-card" onClick={() => fileInput.current?.click()}><Upload size={23}/><b>{activeTool === "audio" ? "Importer des sons" : "Importer des médias"}</b><small>{activeTool === "audio" ? "Musique et effets sonores" : "Vidéo, audio et images"}</small></button>
+          <input ref={fileInput} hidden type="file" accept={activeTool === "audio" ? "audio/*" : "video/*,audio/*,image/*"} multiple onChange={e => { if (e.target.files) void importFiles(e.target.files); e.target.value = ""; }}/>
+          <div className="media-list">
+            {clips.filter(c => activeTool === "audio" ? c.kind === "audio" : c.kind !== "audio").map(c => <button key={c.id} className={"media-item " + (selected===c.id?"is-selected":"")} onClick={() => setSelected(c.id)}>
+              <span className={"media-icon "+c.kind}>{c.kind==="video"?<Video size={16}/>:c.kind==="audio"?<Music2 size={16}/>:c.kind==="image"?<ImagePlus size={16}/>:<Type size={16}/>}</span>
+              <span className="media-name">{c.name}</span><small>{fmt(c.duration)}</small>
+            </button>)}
+            {!clips.some(c => activeTool === "audio" ? c.kind === "audio" : c.kind !== "audio") && <div className="empty-media">{activeTool === "audio" ? "Importez une musique ou un effet sonore." : "Vos médias apparaîtront ici."}</div>}
+          </div>
+        </>}
+        {activeTool === "text" && <div className="tool-content"><p>Ajoutez un titre ou un texte personnalisé à votre montage.</p><textarea value={textDraft} onChange={e=>setTextDraft(e.target.value)} aria-label="Texte à ajouter"/><button className="button button-primary full" onClick={()=>addText()}><Plus size={14}/> Ajouter le texte</button><div className="tool-presets"><button onClick={()=>addText("TITRE PRINCIPAL")}>Titre</button><button onClick={()=>addText("Sous-titre")}>Sous-titre</button><button onClick={()=>addText("Votre légende")}>Légende</button></div></div>}
+        {activeTool === "transitions" && <div className="tool-content"><p>Sélectionnez un clip vidéo dans la timeline pour appliquer une transition.</p><button className="tool-choice" disabled={!active || (active.kind!=="video" && active.kind!=="image")} onClick={()=>applyTransition("in")}>Fondu entrant <small>0,6 seconde</small></button><button className="tool-choice" disabled={!active || (active.kind!=="video" && active.kind!=="image")} onClick={()=>applyTransition("out")}>Fondu sortant <small>0,6 seconde</small></button><button className="tool-choice" disabled={!active || (active.kind!=="video" && active.kind!=="image")} onClick={()=>applyTransition("crossfade")}>Fondu croisé <small>Clip suivant</small></button></div>}
+        {activeTool === "effects" && <div className="tool-content"><p>Appliquez un effet au clip vidéo ou image sélectionné.</p>{(["none","warm","mono","cool","vintage","blur"] as const).map(effect=><button key={effect} className={"tool-choice "+(active?.effect===effect?"selected":"")} disabled={!active || (active.kind!=="video" && active.kind!=="image")} onClick={()=>active && updateClip(active.id,{effect})}>{({none:"Original",warm:"Chaud",mono:"Noir et blanc",cool:"Froid",vintage:"Vintage",blur:"Flou"})[effect]}</button>)}</div>}
+        {activeTool === "stickers" && <div className="tool-content"><p>Ajoutez des éléments graphiques sous forme de calques texte.</p><div className="sticker-grid">{["✨","❤️","🔥","⭐","👏","🎉","☀️","💬","▶️","💜","⚡","🌈"].map(sticker=><button key={sticker} onClick={()=>addText(sticker)}>{sticker}</button>)}</div></div>}
         <div className="panel-foot"><span><Film size={14}/> {clips.length} éléments</span><span>Stockage local</span></div>
       </aside>
 
@@ -571,10 +607,17 @@ export default function App() {
           <div className="timeline-scroll">
             <div className="timeline-ruler"><span>PISTE</span><div className="ruler-track" style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>{Array.from({length:Math.max(5,Math.ceil(duration/5)+1)},(_,i)=><span key={i} style={{left:`${(i*5/Math.max(duration,5))*100}%`}}>{fmt(i*5)}</span>)}</div></div>
             {(["video","audio","text"] as const).map(kind => <div className="track-row" key={kind}>
-              <div className="track-label">{kind==="video"?<><Video size={14}/> Vidéo</>:kind==="audio"?<><AudioLines size={14}/> Audio</>:<><Type size={14}/> Texte</>}</div>
-              <div className="track-lane" style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
-                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if((e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
-                  <i className="clip-handle left" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
+              <div className="track-label">
+                <span className="track-label-name">{kind==="video"?<><Video size={14}/> Vidéo</>:kind==="audio"?<><AudioLines size={14}/> Audio</>:<><Type size={14}/> Texte</>}</span>
+                <span className="track-controls">
+                  <button title={trackControls[kind].locked ? "Déverrouiller la piste" : "Verrouiller la piste"} onClick={()=>toggleTrackControl(kind,"locked")}>{trackControls[kind].locked?<Lock size={12}/>:<Unlock size={12}/>}</button>
+                  <button title={trackControls[kind].hidden ? "Afficher la piste" : "Masquer la piste"} onClick={()=>toggleTrackControl(kind,"hidden")}>{trackControls[kind].hidden?<EyeOff size={12}/>:<Eye size={12}/>}</button>
+                  {kind !== "text" && <button title={trackControls[kind].muted ? "Activer le son" : "Couper le son"} onClick={()=>toggleTrackControl(kind,"muted")}>{trackControls[kind].muted?<VolumeX size={12}/>:<Volume2 size={12}/>}</button>}
+                </span>
+              </div>
+              <div className={"track-lane "+(trackControls[kind].hidden?"track-hidden":"")} style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
+                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if(trackControls[kind].locked || (e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
+                  <i className="clip-handle left" onPointerDown={e=>{if(trackControls[kind].locked)return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
                   <span>{c.kind==="text"?c.text:c.name}</span>
                   <div className="clip-controls"><button onClick={e=>{e.stopPropagation();moveClip(c.id,-1)}} title="Déplacer avant">‹</button><button onClick={e=>{e.stopPropagation();moveClip(c.id,1)}} title="Déplacer après">›</button></div>
                   <i className="clip-handle right" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"right"});setSelected(c.id);}}/>
