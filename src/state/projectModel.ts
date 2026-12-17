@@ -33,6 +33,13 @@ export type Clip = {
   shadow?: boolean;
   animation?: ClipAnimation;
   effect?: ClipEffect;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  exposure?: number;
+  temperature?: number;
+  flipX?: boolean;
+  flipY?: boolean;
 };
 
 export type StudioTrack = {

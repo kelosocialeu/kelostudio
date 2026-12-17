@@ -11,6 +11,7 @@ import { useHistoryState } from "./state/useHistoryState";
 import { useProjectPersistence } from "./state/useProjectPersistence";
 import { snapClipStart, splitClipAt } from "./engine/timeline/timelineEngine";
 import { detectAudioBeats } from "./engine/audio/beatDetection";
+import { getClipFilter } from "./engine/effects/filterEngine";
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n: number) => `${Math.floor(n / 60).toString().padStart(2, "0")}:${Math.floor(n % 60).toString().padStart(2, "0")}`;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -207,9 +208,10 @@ export default function App() {
       const animation = currentVisual.animation || "none";
       const anim = animation === "fade" ? clamp(elapsed / .45, 0, 1) : animation === "pop" ? .75 + .25 * clamp(elapsed / .35, 0, 1) : 1;
       ctx.globalAlpha = Math.min(alphaIn, alphaOut) * (currentVisual.opacity ?? 1) * anim;
-      ctx.filter = currentVisual.effect === "mono" ? "grayscale(1)" : currentVisual.effect === "warm" ? "sepia(.35) saturate(1.3)" : currentVisual.effect === "vintage" ? "sepia(.55) contrast(.9)" : currentVisual.effect === "cool" ? "hue-rotate(15deg) saturate(.9)" : currentVisual.effect === "blur" ? "blur(2px)" : "none";
+      ctx.filter = getClipFilter(currentVisual);
       ctx.translate(canvas.width / 2 + (currentVisual.x ?? 0) * canvas.width / 100, canvas.height / 2 + (currentVisual.y ?? 0) * canvas.height / 100);
       ctx.rotate((currentVisual.rotation ?? 0) * Math.PI / 180);
+      ctx.scale(currentVisual.flipX ? -1 : 1, currentVisual.flipY ? -1 : 1);
       if (currentVisual.kind === "image" && currentVisual.url) {
         const image = new Image();
         image.onload = () => drawCover(ctx, image, canvas.width, canvas.height, zoom * (currentVisual.scale ?? 1));
@@ -234,6 +236,7 @@ export default function App() {
       ctx.scale(textScale, textScale);
       ctx.textAlign = clip.textAlign || "center"; ctx.textBaseline = "middle";
       ctx.font = `${clip.fontWeight || "bold"} ${clip.fontSize || 68}px ${clip.fontFamily || "Inter, Arial, sans-serif"}`;
+      ctx.shadowColor = clip.shadow ? "rgba(0,0,0,.8)" : "transparent"; ctx.shadowBlur = clip.shadow ? 12 : 0; ctx.shadowOffsetY = clip.shadow ? 4 : 0;
       ctx.lineWidth = clip.outlineWidth ?? 7; ctx.strokeStyle = clip.outlineColor || "rgba(0,0,0,.75)";
       ctx.fillStyle = clip.color || "#ffffff";
       const lines = (clip.text || "").split("\n");
@@ -476,9 +479,10 @@ export default function App() {
             const alphaOut = fadeOut ? clamp((c.duration - elapsed) / fadeOut, 0, 1) : 1;
             ctx.save();
             ctx.globalAlpha = Math.min(alphaIn, alphaOut) * (c.opacity ?? 1);
-            ctx.filter = c.effect === "mono" ? "grayscale(1)" : c.effect === "warm" ? "sepia(.35) saturate(1.3)" : c.effect === "vintage" ? "sepia(.55) contrast(.9)" : c.effect === "cool" ? "hue-rotate(15deg) saturate(.9)" : c.effect === "blur" ? "blur(2px)" : "none";
+            ctx.filter = getClipFilter(c);
             ctx.translate(canvas.width / 2 + (c.x ?? 0) * canvas.width / 100, canvas.height / 2 + (c.y ?? 0) * canvas.height / 100);
             ctx.rotate((c.rotation ?? 0) * Math.PI / 180);
+            ctx.scale(c.flipX ? -1 : 1, c.flipY ? -1 : 1);
             if (c.kind === "video") {
               const v = source as HTMLVideoElement;
               const desired = c.trimStart + (time - c.start) * (c.speed ?? 1);
@@ -508,6 +512,7 @@ export default function App() {
           const textScale = c.animation === "pop" ? .8 + .2 * clamp(elapsed / .3, 0, 1) : 1; ctx.scale(textScale, textScale);
           ctx.textAlign = c.textAlign || "center"; ctx.textBaseline = "middle";
           ctx.font = `${c.fontWeight || "bold"} ${c.fontSize || 64}px ${c.fontFamily || "Arial"}`;
+          ctx.shadowColor = c.shadow ? "rgba(0,0,0,.8)" : "transparent"; ctx.shadowBlur = c.shadow ? 12 : 0; ctx.shadowOffsetY = c.shadow ? 4 : 0;
           ctx.lineWidth = c.outlineWidth ?? 7; ctx.strokeStyle = c.outlineColor || "rgba(0,0,0,.8)"; ctx.fillStyle = c.color || "#fff";
           (c.text || "").split("\n").forEach((line, i, all) => { const y = (i-(all.length-1)/2)*(c.fontSize||64)*1.16; ctx.strokeText(line,0,y); ctx.fillStyle = c.color || "#fff"; ctx.fillText(line,0,y); }); ctx.restore();
         });
@@ -788,7 +793,7 @@ export default function App() {
           {(active.kind==="audio" || active.kind==="video") && <label>Volume <input type="range" min="0" max="2" step=".05" value={active.volume??1} onChange={e=>updateClip(active.id,{volume:Number(e.target.value)})}/></label>}
           {(active.kind==="video" || active.kind==="image") && <><label>Fondu entrant (s)<input type="number" min="0" max="5" step=".1" value={active.fadeIn??0} onChange={e=>updateClip(active.id,{fadeIn:clamp(Number(e.target.value),0,5)})}/></label><label>Fondu sortant (s)<input type="number" min="0" max="5" step=".1" value={active.fadeOut??0} onChange={e=>updateClip(active.id,{fadeOut:clamp(Number(e.target.value),0,5)})}/></label></>}
           {(active.kind==="video" || active.kind==="image") && <>
-            <label>Vitesse · {active.speed ?? 1}×<input type="range" min=".25" max="3" step=".05" value={active.speed ?? 1} onChange={e=>updateClip(active.id,{speed:Number(e.target.value)})}/></label>
+            <label>Vitesse · {active.speed ?? 1}×<input type="range" min=".1" max="10" step=".1" value={active.speed ?? 1} onChange={e=>updateClip(active.id,{speed:Number(e.target.value)})}/></label>
             <label>Échelle · {active.scale ?? 1}×<input type="range" min=".25" max="3" step=".05" value={active.scale ?? 1} onChange={e=>updateClip(active.id,{scale:Number(e.target.value)})}/></label>
             <label>Rotation · {active.rotation ?? 0}°<input type="range" min="-180" max="180" step="1" value={active.rotation ?? 0} onChange={e=>updateClip(active.id,{rotation:Number(e.target.value)})}/></label>
             <label>Opacité · {Math.round((active.opacity ?? 1)*100)}%<input type="range" min="0" max="1" step=".01" value={active.opacity ?? 1} onChange={e=>updateClip(active.id,{opacity:Number(e.target.value)})}/></label>
@@ -796,6 +801,12 @@ export default function App() {
             <label>Position verticale<input type="range" min="-50" max="50" value={active.y ?? 0} onChange={e=>updateClip(active.id,{y:Number(e.target.value)})}/></label>
             <label>Animation d'entrée<select value={active.animation ?? "none"} onChange={e=>updateClip(active.id,{animation:e.target.value as Clip["animation"]})}><option value="none">Aucune</option><option value="fade">Fondu</option><option value="pop">Zoom dynamique</option><option value="slide">Glissement</option></select></label>
             <label>Effet visuel<select value={active.effect ?? "none"} onChange={e=>updateClip(active.id,{effect:e.target.value as Clip["effect"]})}><option value="none">Original</option><option value="warm">Chaud</option><option value="mono">Noir et blanc</option><option value="cool">Froid</option><option value="vintage">Vintage</option><option value="blur">Flou</option></select></label>
+            <label>Luminosité · {active.brightness ?? 100}%<input type="range" min="0" max="200" value={active.brightness ?? 100} onChange={e=>updateClip(active.id,{brightness:Number(e.target.value)})}/></label>
+            <label>Contraste · {active.contrast ?? 100}%<input type="range" min="0" max="200" value={active.contrast ?? 100} onChange={e=>updateClip(active.id,{contrast:Number(e.target.value)})}/></label>
+            <label>Saturation · {active.saturation ?? 100}%<input type="range" min="0" max="200" value={active.saturation ?? 100} onChange={e=>updateClip(active.id,{saturation:Number(e.target.value)})}/></label>
+            <label>Exposition · {active.exposure ?? 0}<input type="range" min="-2" max="2" step=".1" value={active.exposure ?? 0} onChange={e=>updateClip(active.id,{exposure:Number(e.target.value)})}/></label>
+            <label>Température · {active.temperature ?? 0}<input type="range" min="-100" max="100" value={active.temperature ?? 0} onChange={e=>updateClip(active.id,{temperature:Number(e.target.value)})}/></label>
+            <div className="flip-controls"><button className="button button-small" onClick={()=>updateClip(active.id,{flipX:!active.flipX})}>{active.flipX?"Miroir horizontal ✓":"Miroir horizontal"}</button><button className="button button-small" onClick={()=>updateClip(active.id,{flipY:!active.flipY})}>{active.flipY?"Miroir vertical ✓":"Miroir vertical"}</button></div>
           </>}
           {(active.kind==="audio" || active.kind==="video") && <label>Vitesse · {active.speed ?? 1}×<input type="range" min=".25" max="3" step=".05" value={active.speed ?? 1} onChange={e=>updateClip(active.id,{speed:Number(e.target.value)})}/></label>}
           {active.kind==="text" && <>
@@ -809,6 +820,7 @@ export default function App() {
             <label>Contour · {active.outlineWidth ?? 7}px<input type="range" min="0" max="20" value={active.outlineWidth ?? 7} onChange={e=>updateClip(active.id,{outlineWidth:Number(e.target.value)})}/></label>
             <label>Couleur du contour<input type="color" value={active.outlineColor || "#000000"} onChange={e=>updateClip(active.id,{outlineColor:e.target.value})}/></label>
             <label>Animation<select value={active.animation || "none"} onChange={e=>updateClip(active.id,{animation:e.target.value as Clip["animation"]})}><option value="none">Aucune</option><option value="fade">Fondu</option><option value="pop">Apparition zoom</option><option value="slide">Glissement</option></select></label>
+            <label className="property-checkbox">Ombre portée<input type="checkbox" checked={!!active.shadow} onChange={e=>updateClip(active.id,{shadow:e.target.checked})}/></label>
             <label>Opacité · {Math.round((active.opacity ?? 1)*100)}%<input type="range" min="0" max="1" step=".01" value={active.opacity ?? 1} onChange={e=>updateClip(active.id,{opacity:Number(e.target.value)})}/></label>
             <label>Position horizontale<input type="range" min="-50" max="50" value={active.x ?? 0} onChange={e=>updateClip(active.id,{x:Number(e.target.value)})}/></label>
             <label>Position verticale<input type="range" min="-50" max="50" value={active.y ?? 0} onChange={e=>updateClip(active.id,{y:Number(e.target.value)})}/></label>
