@@ -7,6 +7,7 @@ export function drawCover(
   width: number,
   height: number,
   scale = 1,
+  crop: { x: number; y: number; width: number; height: number } = { x: 0, y: 0, width: 100, height: 100 },
 ) {
   const media = source as CanvasImageSource & {
     width?: number;
