@@ -23,7 +23,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 export default function App() {
   const [clips, setClips] = useState<Clip[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;mode:"move"|"left"|"right"} | null>(null);
+  const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -110,7 +110,7 @@ export default function App() {
   useEffect(() => {
     if (!timelineDrag) return;
     const onMove = (event: PointerEvent) => {
-      const delta = (event.clientX - timelineDrag.startX) / timelineDrag.laneWidth * Math.max(duration, 5);
+      const delta = (event.clientX - timelineDrag.startX) / timelineDrag.laneWidth * timelineDrag.timelineDuration;
       setClips(prev => prev.map(clip => {
         if (clip.id !== timelineDrag.id) return clip;
         if (timelineDrag.mode === "move") return { ...clip, start: Math.max(0, timelineDrag.start + delta) };
@@ -128,7 +128,7 @@ export default function App() {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
     return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
-  }, [timelineDrag, duration]);
+  }, [timelineDrag]);
 
   useEffect(() => {
     if (!playing) return;
@@ -515,11 +515,11 @@ export default function App() {
             {(["video","audio","text"] as const).map(kind => <div className="track-row" key={kind}>
               <div className="track-label">{kind==="video"?<><Video size={14}/> Vidéo</>:kind==="audio"?<><AudioLines size={14}/> Audio</>:<><Type size={14}/> Texte</>}</div>
               <div className="track-lane" style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
-                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if((e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,mode:"move"});setSelected(c.id);}} title={c.name}>
-                  <i className="clip-handle left" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,mode:"left"});setSelected(c.id);}}/>
+                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if((e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
+                  <i className="clip-handle left" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
                   <span>{c.kind==="text"?c.text:c.name}</span>
                   <div className="clip-controls"><button onClick={e=>{e.stopPropagation();moveClip(c.id,-1)}} title="Déplacer avant">‹</button><button onClick={e=>{e.stopPropagation();moveClip(c.id,1)}} title="Déplacer après">›</button></div>
-                  <i className="clip-handle right" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,mode:"right"});setSelected(c.id);}}/>
+                  <i className="clip-handle right" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"right"});setSelected(c.id);}}/>
                 </div>)}
                 <button className="playhead-line" style={{left:`${playhead/Math.max(duration,5)*100}%`}} onClick={()=>setPlayhead(playhead)} aria-label="Curseur de lecture"/>
               </div>
