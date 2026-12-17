@@ -13,7 +13,7 @@ import { useHistoryState } from "./state/useHistoryState";
 import { useProjectPersistence } from "./state/useProjectPersistence";
 import { snapClipStart, splitClipAt } from "./engine/timeline/timelineEngine";
 import { detectAudioBeats } from "./engine/audio/beatDetection";
-import { getClipFilter } from "./engine/effects/filterEngine";
+import { drawTextClip, drawVisualClip } from "./engine/rendering/renderEngine";
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n: number) => `${Math.floor(n / 60).toString().padStart(2, "0")}:${Math.floor(n % 60).toString().padStart(2, "0")}`;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -202,63 +202,22 @@ export default function App() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (currentVisual) {
       const elapsed = playhead - currentVisual.start;
-      const fadeIn = Math.max(0, currentVisual.fadeIn || 0);
-      const fadeOut = Math.max(0, currentVisual.fadeOut || 0);
-      const alphaIn = fadeIn ? clamp(elapsed / fadeIn, 0, 1) : 1;
-      const alphaOut = fadeOut ? clamp((currentVisual.duration - elapsed) / fadeOut, 0, 1) : 1;
-      ctx.save();
-      const animation = currentVisual.animation || "none";
-      const anim = animation === "fade" ? clamp(elapsed / .45, 0, 1) : animation === "pop" ? .75 + .25 * clamp(elapsed / .35, 0, 1) : 1;
-      ctx.globalAlpha = Math.min(alphaIn, alphaOut) * (currentVisual.opacity ?? 1) * anim;
-      ctx.filter = getClipFilter(currentVisual);
-      ctx.translate(canvas.width / 2 + (currentVisual.x ?? 0) * canvas.width / 100, canvas.height / 2 + (currentVisual.y ?? 0) * canvas.height / 100);
-      ctx.rotate((currentVisual.rotation ?? 0) * Math.PI / 180);
-      ctx.scale(currentVisual.flipX ? -1 : 1, currentVisual.flipY ? -1 : 1);
       if (currentVisual.kind === "image" && currentVisual.url) {
         const image = new Image();
-        image.onload = () => drawCover(ctx, image, canvas.width, canvas.height, zoom * (currentVisual.scale ?? 1));
+        image.onload = () => drawVisualClip(ctx, currentVisual, image, canvas.width, canvas.height, zoom, elapsed);
         image.src = currentVisual.url;
       } else if (currentVisual.kind === "video" && previewVideo.current && previewVideo.current.readyState >= 2) {
-        drawCover(ctx, previewVideo.current, canvas.width, canvas.height, zoom * (currentVisual.scale ?? 1));
+        drawVisualClip(ctx, currentVisual, previewVideo.current, canvas.width, canvas.height, zoom, elapsed);
       }
-      ctx.restore();
     }
     if (filter !== "none") {
       ctx.save(); ctx.globalCompositeOperation = "multiply";
       ctx.fillStyle = filter === "warm" ? "rgba(255,145,65,.13)" : filter === "mono" ? "rgba(120,120,120,.2)" : "rgba(50,90,255,.13)";
       ctx.fillRect(0,0,canvas.width,canvas.height); ctx.restore();
     }
-    currentText.forEach((clip, i) => {
-      const elapsed = playhead - clip.start;
-      const anim = clip.animation === "fade" ? clamp(elapsed / .4, 0, 1) : clip.animation === "pop" ? .8 + .2 * clamp(elapsed / .3, 0, 1) : 1;
-      ctx.save(); ctx.globalAlpha = (clip.opacity ?? 1) * anim;
-      ctx.translate(canvas.width * (.5 + (clip.x ?? 0) / 100), canvas.height * (.76 + (clip.y ?? 0) / 100));
-      if (clip.animation === "slide") ctx.translate(0, (1 - clamp(elapsed / .35, 0, 1)) * 70);
-      const textScale = clip.animation === "pop" ? .8 + .2 * clamp(elapsed / .3, 0, 1) : 1;
-      ctx.scale(textScale, textScale);
-      ctx.textAlign = clip.textAlign || "center"; ctx.textBaseline = "middle";
-      ctx.font = `${clip.fontWeight || "bold"} ${clip.fontSize || 68}px ${clip.fontFamily || "Inter, Arial, sans-serif"}`;
-      ctx.shadowColor = clip.shadow ? "rgba(0,0,0,.8)" : "transparent"; ctx.shadowBlur = clip.shadow ? 12 : 0; ctx.shadowOffsetY = clip.shadow ? 4 : 0;
-      ctx.lineWidth = clip.outlineWidth ?? 7; ctx.strokeStyle = clip.outlineColor || "rgba(0,0,0,.75)";
-      ctx.fillStyle = clip.color || "#ffffff";
-      const lines = (clip.text || "").split("\n");
-      const widest = Math.max(0, ...lines.map(line => ctx.measureText(line).width));
-      if (clip.textBackground && clip.textBackground !== "transparent") { ctx.fillStyle = clip.textBackground; ctx.fillRect(-widest/2-18, -lines.length*(clip.fontSize||68)*.58-10, widest+36, lines.length*(clip.fontSize||68)*1.16+20); }
-      lines.forEach((line, index) => {
-        const y = (index - (lines.length - 1) / 2) * (clip.fontSize || 68) * 1.16;
-        ctx.strokeText(line, 0, y); ctx.fillStyle = clip.color || "#ffffff"; ctx.fillText(line, 0, y);
-      });
-      ctx.restore();
-    });
+    currentText.forEach(clip => drawTextClip(ctx, clip, canvas.width, canvas.height, playhead - clip.start));
   }, [clips, currentVisual?.id, currentText.map(c => c.id).join(","), playhead, filter, zoom]);
 
-  function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource, w: number, h: number, scale = 1) {
-    const media = source as CanvasImageSource & { width?: number; height?: number; videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number };
-    const sw = media.videoWidth || media.naturalWidth || media.width || w, sh = media.videoHeight || media.naturalHeight || media.height || h;
-    const factor = Math.max(w / sw, h / sh) * scale;
-    const dw = sw * factor, dh = sh * factor;
-    ctx.drawImage(source, (w-dw)/2, (h-dh)/2, dw, dh);
-  }
 
   async function importFiles(files: FileList | File[]) {
     const incoming = Array.from(files);
@@ -474,29 +433,19 @@ export default function App() {
         if (c) {
           const source = c.kind === "video" ? videoElements.get(c.id) : imageElements.get(c.id);
           if (source) {
-            const elapsed = time - c.start;
-            const fadeIn = Math.max(0, c.fadeIn || 0);
-            const fadeOut = Math.max(0, c.fadeOut || 0);
-            const alphaIn = fadeIn ? clamp(elapsed / fadeIn, 0, 1) : 1;
-            const alphaOut = fadeOut ? clamp((c.duration - elapsed) / fadeOut, 0, 1) : 1;
-            ctx.save();
-            ctx.globalAlpha = Math.min(alphaIn, alphaOut) * (c.opacity ?? 1);
-            ctx.filter = getClipFilter(c);
-            ctx.translate(canvas.width / 2 + (c.x ?? 0) * canvas.width / 100, canvas.height / 2 + (c.y ?? 0) * canvas.height / 100);
-            ctx.rotate((c.rotation ?? 0) * Math.PI / 180);
-            ctx.scale(c.flipX ? -1 : 1, c.flipY ? -1 : 1);
             if (c.kind === "video") {
-              const v = source as HTMLVideoElement;
+              const video = source as HTMLVideoElement;
               const desired = c.trimStart + (time - c.start) * (c.speed ?? 1);
-              v.playbackRate = c.speed ?? 1;
+              video.playbackRate = c.speed ?? 1;
               videoElements.forEach((other, id) => { if (id !== c.id) other.pause(); });
-              if (v.paused) {
-                if (Math.abs(v.currentTime - desired) > .25) v.currentTime = desired;
-                void v.play().catch(() => undefined);
+              if (video.paused) {
+                if (Math.abs(video.currentTime - desired) > .25) video.currentTime = desired;
+                void video.play().catch(() => undefined);
               }
-              if (v.readyState >= 2) drawCover(ctx, v, canvas.width, canvas.height, zoom * (c.scale ?? 1));
-            } else drawCover(ctx, source as HTMLImageElement, canvas.width, canvas.height, zoom * (c.scale ?? 1));
-            ctx.restore();
+              if (video.readyState >= 2) drawVisualClip(ctx, c, video, canvas.width, canvas.height, zoom, time - c.start);
+            } else {
+              drawVisualClip(ctx, c, source as HTMLImageElement, canvas.width, canvas.height, zoom, time - c.start);
+            }
           }
         }
         if (filter !== "none") {
@@ -505,19 +454,7 @@ export default function App() {
           ctx.fillRect(0,0,canvas.width,canvas.height); ctx.restore();
         }
         const overlay = textClips.filter(x => time >= x.start && time < x.start + x.duration);
-        overlay.forEach(c => {
-          const elapsed = time - c.start;
-          const anim = c.animation === "fade" ? clamp(elapsed / .4, 0, 1) : c.animation === "pop" ? .8 + .2 * clamp(elapsed / .3, 0, 1) : 1;
-          ctx.save(); ctx.globalAlpha = (c.opacity ?? 1) * anim;
-          ctx.translate(canvas.width * (.5 + (c.x ?? 0) / 100), canvas.height * (.76 + (c.y ?? 0) / 100));
-          if (c.animation === "slide") ctx.translate(0, (1 - clamp(elapsed / .35, 0, 1)) * 70);
-          const textScale = c.animation === "pop" ? .8 + .2 * clamp(elapsed / .3, 0, 1) : 1; ctx.scale(textScale, textScale);
-          ctx.textAlign = c.textAlign || "center"; ctx.textBaseline = "middle";
-          ctx.font = `${c.fontWeight || "bold"} ${c.fontSize || 64}px ${c.fontFamily || "Arial"}`;
-          ctx.shadowColor = c.shadow ? "rgba(0,0,0,.8)" : "transparent"; ctx.shadowBlur = c.shadow ? 12 : 0; ctx.shadowOffsetY = c.shadow ? 4 : 0;
-          ctx.lineWidth = c.outlineWidth ?? 7; ctx.strokeStyle = c.outlineColor || "rgba(0,0,0,.8)"; ctx.fillStyle = c.color || "#fff";
-          (c.text || "").split("\n").forEach((line, i, all) => { const y = (i-(all.length-1)/2)*(c.fontSize||64)*1.16; ctx.strokeText(line,0,y); ctx.fillStyle = c.color || "#fff"; ctx.fillText(line,0,y); }); ctx.restore();
-        });
+        overlay.forEach(clip => drawTextClip(ctx, clip, canvas.width, canvas.height, time - clip.start));
       };
       recorder.start(250);
       const start = performance.now();
