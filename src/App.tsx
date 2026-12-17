@@ -67,7 +67,7 @@ export default function App() {
   const [textDraft, setTextDraft] = useState("Votre texte");
   const fileInput = useRef<HTMLInputElement>(null);
   const previewVideo = useRef<HTMLVideoElement>(null);
-  const previewAudio = useRef<HTMLAudioElement>(null);
+  const audioPlayersRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
   const objectUrls = useRef<string[]>([]);
@@ -115,6 +115,8 @@ export default function App() {
       voiceRecorderRef.current?.stop();
       voiceStreamRef.current?.getTracks().forEach(track => track.stop());
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      audioPlayersRef.current.forEach(player => { player.pause(); player.src = ""; });
+      audioPlayersRef.current.clear();
     };
   // URLs belong to the current in-memory editing session.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -136,23 +138,47 @@ export default function App() {
         try { video.currentTime = t; } catch { /* metadata is not ready */ }
       }
       video.playbackRate = currentVisual.speed ?? 1;
+      video.muted = trackControls.video.muted;
+      video.volume = clamp(currentVisual.volume ?? 1, 0, 1);
       if (playing) void video.play().catch(() => undefined);
       else video.pause();
     };
     if (video.readyState >= 1) seek();
     else video.onloadedmetadata = seek;
-  }, [currentVisual?.id, currentVisual?.url, currentVisual?.trimStart, currentVisual?.start, playhead, playing]);
+  }, [currentVisual?.id, currentVisual?.url, currentVisual?.trimStart, currentVisual?.start, currentVisual?.speed, currentVisual?.volume, trackControls.video.muted, playhead, playing]);
 
   useEffect(() => {
-    const audio = previewAudio.current;
-    const track = audioClips.find(c => playhead >= c.start && playhead < c.start + c.duration);
-    if (!audio || !track) { if (audio) audio.pause(); return; }
-    if (audio.src !== track.url) { audio.src = track.url || ""; audio.load(); }
-    const t = track.trimStart + (playhead - track.start) * (track.speed ?? 1);
-    if (Math.abs(audio.currentTime - t) > 0.4) audio.currentTime = t;
-    audio.volume = trackControls.audio.muted ? 0 : clamp((track.volume ?? 1) * volume, 0, 1);
-    audio.playbackRate = track.speed ?? 1;
-    if (playing) void audio.play().catch(() => undefined); else audio.pause();
+    const knownIds = new Set(audioClips.map(clip => clip.id));
+    for (const [id, player] of audioPlayersRef.current) {
+      if (!knownIds.has(id)) {
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+        audioPlayersRef.current.delete(id);
+      }
+    }
+    audioClips.forEach(clip => {
+      let player = audioPlayersRef.current.get(clip.id);
+      if (!player) {
+        player = new Audio();
+        player.preload = "auto";
+        audioPlayersRef.current.set(clip.id, player);
+      }
+      if (player.src !== clip.url) {
+        player.src = clip.url || "";
+        player.load();
+      }
+      const isActive = playhead >= clip.start && playhead < clip.start + clip.duration;
+      if (!isActive) { player.pause(); return; }
+      const targetTime = clip.trimStart + (playhead - clip.start) * (clip.speed ?? 1);
+      if (Number.isFinite(targetTime) && Math.abs(player.currentTime - targetTime) > 0.4) {
+        try { player.currentTime = targetTime; } catch { /* metadata may not be ready */ }
+      }
+      player.volume = trackControls.audio.muted ? 0 : clamp((clip.volume ?? 1) * volume, 0, 1);
+      player.playbackRate = clip.speed ?? 1;
+      if (playing) void player.play().catch(() => undefined);
+      else player.pause();
+    });
   }, [audioClips, playhead, playing, volume, trackControls.audio.muted]);
 
   useEffect(() => {
@@ -620,7 +646,6 @@ export default function App() {
           setFilter={setFilter}
           canvasRef={canvasRef}
           previewVideoRef={previewVideo}
-          previewAudioRef={previewAudio}
           trackControls={trackControls}
           setClips={setClips}
           beginBatch={beginBatch}
@@ -670,7 +695,7 @@ export default function App() {
       </div>
     </footer>
     {exported && <div className="publish-drawer">
-      <div className="publish-info"><Check size={18}/><div><b>Votre vidéo est prête</b><span>{(exported.size/1024/1024).toFixed(1)} Mo · WebM</span></div></div>
+      <div className="publish-info"><Check size={18}/><div><b>Votre vidéo est prête</b><span>{(exported.size/1024/1024).toFixed(1)} Mo · {exported.type.includes("mp4") ? "MP4" : "WebM"}</span></div></div>
       <textarea value={postText} onChange={e=>setPostText(e.target.value)} placeholder="Ajouter un texte à votre publication…"/>
       {!session && <button className="button button-outline full" onClick={()=>setShowLogin(true)}><LogIn size={15}/> Connecter mon compte pour publier</button>}
     </div>}

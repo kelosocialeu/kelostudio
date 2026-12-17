@@ -12,7 +12,6 @@ type Props = {
   setFilter: (value: string) => void;
   canvasRef: RefObject<HTMLCanvasElement>;
   previewVideoRef: RefObject<HTMLVideoElement>;
-  previewAudioRef: RefObject<HTMLAudioElement>;
   trackControls: TrackControlState;
   setClips: Dispatch<SetStateAction<Clip[]>>;
   beginBatch: () => void;
@@ -22,7 +21,7 @@ type Props = {
 type CanvasDrag = { id: string; startX: number; startY: number; originX: number; originY: number; originScale: number; originFontSize: number; mode: "move" | "resize" };
 
 export function StudioPreviewStage(props: Props) {
-  const { active, currentVisual, ratio, setRatio, filter, setFilter, canvasRef, previewVideoRef, previewAudioRef, trackControls, setClips, beginBatch, endBatch } = props;
+  const { active, currentVisual, ratio, setRatio, filter, setFilter, canvasRef, previewVideoRef, trackControls, setClips, beginBatch, endBatch } = props;
   const canvasDragRef = useRef<CanvasDrag | null>(null);
   const [alignmentGuides, setAlignmentGuides] = useState({ x: false, y: false });
   return <>
@@ -34,7 +33,6 @@ export function StudioPreviewStage(props: Props) {
       <div className={"preview-frame "+(ratio==="9:16"?"portrait":"")}>
         <canvas ref={canvasRef} width={1920} height={1080}/>
         <video ref={previewVideoRef} playsInline muted hidden/>
-        <audio ref={previewAudioRef} hidden/>
         {active && (active.kind === "video" || active.kind === "image" || active.kind === "text") && <div
           className="canvas-selection"
           onPointerDown={event => {
