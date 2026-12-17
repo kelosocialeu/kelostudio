@@ -174,7 +174,10 @@ export default function App() {
       if (Number.isFinite(targetTime) && Math.abs(player.currentTime - targetTime) > 0.4) {
         try { player.currentTime = targetTime; } catch { /* metadata may not be ready */ }
       }
-      player.volume = trackControls.audio.muted ? 0 : clamp((clip.volume ?? 1) * volume, 0, 1);
+      const localTime = playhead - clip.start;
+      const fadeInGain = clip.fadeIn ? Math.min(1, Math.max(0, localTime / clip.fadeIn)) : 1;
+      const fadeOutGain = clip.fadeOut ? Math.min(1, Math.max(0, (clip.duration - localTime) / clip.fadeOut)) : 1;
+      player.volume = trackControls.audio.muted ? 0 : clamp((clip.volume ?? 1) * volume * Math.min(fadeInGain, fadeOutGain), 0, 1);
       player.playbackRate = clip.speed ?? 1;
       if (playing) void player.play().catch(() => undefined);
       else player.pause();
@@ -414,6 +417,7 @@ export default function App() {
     let audioContext: AudioContext | null = null;
     let audioDestination: MediaStreamAudioDestinationNode | null = null;
     const audioElements: HTMLAudioElement[] = [];
+    const audioGainNodes = new Map<string, GainNode>();
     try {
       if (audioClips.length || visual.some(c => c.kind === "video")) {
         audioContext = new AudioContext();
@@ -423,6 +427,7 @@ export default function App() {
           element.crossOrigin = "anonymous"; element.preload = "auto"; element.volume = 1;
           const source = audioContext!.createMediaElementSource(element);
           const gain = audioContext!.createGain(); gain.gain.value = trackControls.audio.muted ? 0 : clamp(c.volume ?? 1, 0, 2);
+          audioGainNodes.set(c.id, gain);
           source.connect(gain).connect(audioDestination!);
           audioElements.push(element);
         });
@@ -499,6 +504,10 @@ export default function App() {
             const el = audioElements[i];
             const shouldPlay = elapsed >= c.start && elapsed < c.start + c.duration;
             el.playbackRate = c.speed ?? 1;
+            const localTime = elapsed - c.start;
+            const fadeInGain = c.fadeIn ? Math.min(1, Math.max(0, localTime / c.fadeIn)) : 1;
+            const fadeOutGain = c.fadeOut ? Math.min(1, Math.max(0, (c.duration - localTime) / c.fadeOut)) : 1;
+            audioGainNodes.get(c.id)?.gain.setValueAtTime(trackControls.audio.muted ? 0 : clamp(c.volume ?? 1, 0, 2) * Math.min(fadeInGain, fadeOutGain), audioContext?.currentTime ?? 0);
             if (shouldPlay && el.paused) { el.currentTime = Math.max(0, c.trimStart + (elapsed-c.start)*(c.speed ?? 1)); void el.play().catch(() => undefined); }
             if (!shouldPlay && !el.paused) el.pause();
           });
