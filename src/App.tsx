@@ -511,10 +511,10 @@ export default function App() {
             <button className="button button-small" onClick={splitSelected} disabled={!active || active.kind==="text"}><Split size={14}/> Scinder</button>
           </div></div>
           <div className="timeline-scroll">
-            <div className="timeline-ruler"><span>PISTE</span><div className="ruler-track">{Array.from({length:Math.max(5,Math.ceil(duration/5)+1)},(_,i)=><span key={i} style={{left:`${(i*5/Math.max(duration,5))*100}%`}}>{fmt(i*5)}</span>)}</div></div>
+            <div className="timeline-ruler"><span>PISTE</span><div className="ruler-track" style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>{Array.from({length:Math.max(5,Math.ceil(duration/5)+1)},(_,i)=><span key={i} style={{left:`${(i*5/Math.max(duration,5))*100}%`}}>{fmt(i*5)}</span>)}</div></div>
             {(["video","audio","text"] as const).map(kind => <div className="track-row" key={kind}>
               <div className="track-label">{kind==="video"?<><Video size={14}/> Vidéo</>:kind==="audio"?<><AudioLines size={14}/> Audio</>:<><Type size={14}/> Texte</>}</div>
-              <div className="track-lane">
+              <div className="track-lane" style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
                 {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if((e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,mode:"move"});setSelected(c.id);}} title={c.name}>
                   <i className="clip-handle left" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,mode:"left"});setSelected(c.id);}}/>
                   <span>{c.kind==="text"?c.text:c.name}</span>
