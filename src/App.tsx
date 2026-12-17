@@ -9,7 +9,7 @@ import { connectToAccount, publishVideo, convertToMp4, type StudioSession } from
 import type { Clip, ClipKind as Kind } from "./state/projectModel";
 import { useHistoryState } from "./state/useHistoryState";
 import { useProjectPersistence } from "./state/useProjectPersistence";
-import { snapClipStart } from "./engine/timeline/timelineEngine";
+import { snapClipStart, splitClipAt } from "./engine/timeline/timelineEngine";
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n: number) => `${Math.floor(n / 60).toString().padStart(2, "0")}:${Math.floor(n % 60).toString().padStart(2, "0")}`;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -21,6 +21,7 @@ export default function App() {
   const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected);
   const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
+  const [snapEnabled, setSnapEnabled] = useState(true);
   const [activeTool, setActiveTool] = useState<"media" | "audio" | "text" | "transitions" | "effects" | "stickers">("media");
   const [trackControls, setTrackControls] = useState({
     video: { locked: false, hidden: false, muted: false },
@@ -148,7 +149,7 @@ export default function App() {
         if (clip.id !== timelineDrag.id) return clip;
         if (timelineDrag.mode === "move") {
           const candidate = Math.max(0, timelineDrag.start + delta);
-          return { ...clip, start: snapClipStart(candidate, clip.id, prev, playhead, 0.12) };
+          return { ...clip, start: snapEnabled ? snapClipStart(candidate, clip.id, prev, playhead, 0.12) : candidate };
         }
         if (timelineDrag.mode === "left") {
           const nextStart = clamp(timelineDrag.start + delta, 0, timelineDrag.start + timelineDrag.duration - .1);
@@ -164,7 +165,7 @@ export default function App() {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
     return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
-  }, [timelineDrag]);
+  }, [timelineDrag, snapEnabled, playhead]);
 
   useEffect(() => {
     if (!playing) return;
@@ -305,12 +306,13 @@ export default function App() {
   }
 
   function splitSelected() {
-    if (!active || active.kind === "text" || trackControls[active.kind === "video" || active.kind === "image" ? "video" : active.kind].locked || playhead <= active.start + .05 || playhead >= active.start + active.duration - .05) return;
-    const leftDuration = playhead - active.start;
-    const rightDuration = active.duration - leftDuration;
-    const right: Clip = { ...active, id: uid(), name: active.name + " (suite)", start: playhead, duration: rightDuration, trimStart: active.trimStart + leftDuration, trimEnd: active.trimEnd };
-    updateClip(active.id, { duration: leftDuration, trimEnd: active.trimStart + leftDuration });
-    setClips(prev => [...prev, right]); setSelected(right.id);
+    if (!active || active.kind === "text" || trackControls[active.kind === "video" || active.kind === "image" ? "video" : active.kind].locked) return;
+    const split = splitClipAt(active, playhead);
+    if (!split) return;
+    const [left, right] = split;
+    setClips(previous => [...previous.map(clip => clip.id === active.id ? left : clip), right]);
+    setSelected(right.id);
+    setExported(null);
   }
   function moveClip(id: string, delta: number) {
     const c = clips.find(x => x.id === id); if (!c || trackControls[c.kind === "video" || c.kind === "image" ? "video" : c.kind].locked) return;
@@ -686,7 +688,7 @@ export default function App() {
               </div>
             </div>)}
           </div>
-          <div className="timeline-footer"><span>Glissez un clip pour le déplacer. Tirez ses bords pour ajuster sa durée.</span><label className="timeline-zoom">Zoom timeline <input type="range" min=".5" max="3" step=".1" value={timelineScale} onChange={e=>setTimelineScale(Number(e.target.value))}/></label><span>30 FPS · rendu navigateur</span></div>
+          <div className="timeline-footer"><span>Glissez les clips. Tirez leurs bords pour ajuster la durée.</span><div className="timeline-tools"><button className={"timeline-tool "+(snapEnabled?"active":"")} onClick={()=>setSnapEnabled(value=>!value)} title="Activer ou désactiver le magnétisme">⌁ Magnétisme {snapEnabled?"ON":"OFF"}</button><button className="timeline-tool" onClick={()=>setTimelineScale(1)} title="Ajuster la timeline à l'écran">Ajuster</button><label className="timeline-zoom">Zoom <input type="range" min=".5" max="3" step=".1" value={timelineScale} onChange={e=>setTimelineScale(Number(e.target.value))}/></label></div><span>{exportFps} FPS export</span></div>
         </section>
       </section>
 

@@ -110,3 +110,8 @@
 .alignment-guide{position:absolute;display:block;pointer-events:none;background:#8b9cff;box-shadow:0 0 5px #8b9cff}
 .alignment-guide.vertical{top:0;bottom:0;left:50%;width:1px}
 .alignment-guide.horizontal{left:0;right:0;top:50%;height:1px}
+
+.timeline-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.timeline-tool{padding:5px 8px;border:1px solid #393b48;border-radius:6px;background:#22242d;color:#aeb0bd;font-size:9px}
+.timeline-tool.active{border-color:#6578ff;background:#2c3150;color:#e4e8ff}
+@media(max-width:700px){.timeline-footer{align-items:flex-start;flex-direction:column}.timeline-tools{width:100%;justify-content:space-between}}
