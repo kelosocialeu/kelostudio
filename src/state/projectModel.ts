@@ -40,6 +40,10 @@ export type Clip = {
   temperature?: number;
   flipX?: boolean;
   flipY?: boolean;
+  cropX?: number;
+  cropY?: number;
+  cropWidth?: number;
+  cropHeight?: number;
 };
 
 export type StudioTrack = {

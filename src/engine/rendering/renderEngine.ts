@@ -18,10 +18,14 @@ export function drawCover(
   };
   const sourceWidth = media.videoWidth || media.naturalWidth || media.width || width;
   const sourceHeight = media.videoHeight || media.naturalHeight || media.height || height;
-  const factor = Math.max(width / sourceWidth, height / sourceHeight) * scale;
-  const drawWidth = sourceWidth * factor;
-  const drawHeight = sourceHeight * factor;
-  context.drawImage(source, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+  const cropX = Math.min(99, Math.max(0, crop.x)) / 100 * sourceWidth;
+  const cropY = Math.min(99, Math.max(0, crop.y)) / 100 * sourceHeight;
+  const cropWidth = Math.max(1, Math.min(100 - crop.x, crop.width)) / 100 * sourceWidth;
+  const cropHeight = Math.max(1, Math.min(100 - crop.y, crop.height)) / 100 * sourceHeight;
+  const factor = Math.max(width / cropWidth, height / cropHeight) * scale;
+  const drawWidth = cropWidth * factor;
+  const drawHeight = cropHeight * factor;
+  context.drawImage(source, cropX, cropY, cropWidth, cropHeight, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
 }
 
 export function drawVisualClip(
@@ -49,7 +53,7 @@ export function drawVisualClip(
   context.translate(width / 2 + (clip.x ?? 0) * width / 100, height / 2 + (clip.y ?? 0) * height / 100);
   context.rotate((clip.rotation ?? 0) * Math.PI / 180);
   context.scale(clip.flipX ? -1 : 1, clip.flipY ? -1 : 1);
-  drawCover(context, source, width, height, previewZoom * (clip.scale ?? 1));
+  drawCover(context, source, width, height, previewZoom * (clip.scale ?? 1), { x: clip.cropX ?? 0, y: clip.cropY ?? 0, width: clip.cropWidth ?? 100, height: clip.cropHeight ?? 100 });
   context.restore();
 }
 
