@@ -81,7 +81,7 @@ export default function App() {
       video.load();
     }
     const seek = () => {
-      const t = currentVisual.trimStart + Math.max(0, playhead - currentVisual.start);
+      const t = currentVisual.trimStart + Math.max(0, playhead - currentVisual.start) * (currentVisual.speed ?? 1);
       if (Number.isFinite(t) && Math.abs(video.currentTime - t) > 0.35) {
         try { video.currentTime = t; } catch { /* metadata is not ready */ }
       }
@@ -98,7 +98,7 @@ export default function App() {
     const track = audioClips.find(c => playhead >= c.start && playhead < c.start + c.duration);
     if (!audio || !track) { if (audio) audio.pause(); return; }
     if (audio.src !== track.url) { audio.src = track.url || ""; audio.load(); }
-    const t = playhead - track.start;
+    const t = track.trimStart + (playhead - track.start) * (track.speed ?? 1);
     if (Math.abs(audio.currentTime - t) > 0.4) audio.currentTime = t;
     audio.volume = clamp((track.volume ?? 1) * volume, 0, 1);
     audio.playbackRate = track.speed ?? 1;
@@ -174,7 +174,7 @@ export default function App() {
       });
       ctx.restore();
     });
-  }, [currentVisual?.id, currentText.map(c => c.id).join(","), playhead, filter, zoom]);
+  }, [clips, currentVisual?.id, currentText.map(c => c.id).join(","), playhead, filter, zoom]);
 
   function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource, w: number, h: number, scale = 1) {
     const media = source as CanvasImageSource & { width?: number; height?: number; videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number };
