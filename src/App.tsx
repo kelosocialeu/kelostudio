@@ -727,7 +727,7 @@ export default function App() {
         <section className="timeline">
           <div className="timeline-head"><div><b>Timeline multipiste</b><span>{fmt(duration)} · {clips.length} éléments</span></div><div className="timeline-buttons">
             <button className="button button-small" onClick={() => fileInput.current?.click()}><Plus size={14}/> Média</button>
-            <button className="button button-small" onClick={addText}><Type size={14}/> Texte</button>
+            <button className="button button-small" onClick={()=>addText()}><Type size={14}/> Texte</button>
             <button className="button button-small" onClick={splitSelected} disabled={!active || active.kind==="text"}><Split size={14}/> Scinder</button>
           </div></div>
           <div className="timeline-scroll">
