@@ -5,6 +5,8 @@ import {
   Trash2, Type, Upload, Video, WandSparkles, Undo2, Redo2, Lock, Unlock, Eye, EyeOff, VolumeX, Volume2
 } from "lucide-react";
 import { connectToAccount, publishVideo, convertToMp4, type StudioSession } from "./lib/atproto";
+import { ExportModal } from "./components/export/ExportModal";
+import { StudioToolNavigation, type StudioTool } from "./components/layout/StudioToolNavigation";
 
 import type { Clip, ClipKind as Kind } from "./state/projectModel";
 import { useHistoryState } from "./state/useHistoryState";
@@ -24,7 +26,7 @@ export default function App() {
   const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
   const [snapEnabled, setSnapEnabled] = useState(true);
-  const [activeTool, setActiveTool] = useState<"media" | "audio" | "text" | "transitions" | "effects" | "stickers">("media");
+  const [activeTool, setActiveTool] = useState<StudioTool>("media");
   const [trackControls, setTrackControls] = useState({
     video: { locked: false, hidden: false, muted: false },
     audio: { locked: false, hidden: false, muted: false },
@@ -625,34 +627,26 @@ export default function App() {
       </section>
     </div>}
     
-    {showExportModal && <div className="export-overlay" onMouseDown={e => { if (e.target === e.currentTarget && !exporting) setShowExportModal(false); }}>
-      <section className="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
-        <button className="login-close" aria-label="Fermer" disabled={exporting} onClick={() => setShowExportModal(false)}>×</button>
-        <span className="export-modal-icon"><Download size={22}/></span>
-        <h2 id="export-title">Exporter votre vidéo</h2>
-        <p>Choisissez les paramètres de rendu. Le traitement s'effectue dans votre navigateur.</p>
-        <label>Nom du fichier<input value={exportFileBase} onChange={e => setExportFileBase(e.target.value)} placeholder="kelo-studio"/></label>
-        <div className="export-options">
-          <label>Résolution<select value={exportResolution} onChange={e => setExportResolution(e.target.value)}><option value="720p">HD · 720p</option><option value="1080p">Full HD · 1080p</option><option value="4k">4K · 2160p</option></select></label>
-          <label>Images par seconde<select value={exportFps} onChange={e => setExportFps(Number(e.target.value))}><option value={24}>24 FPS</option><option value={30}>30 FPS</option><option value={60}>60 FPS</option></select></label>
-          <label>Format<select value={exportFormat} onChange={e => setExportFormat(e.target.value as "webm" | "mp4")}><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
-        </div>
-        {exportResolution === "4k" && <small className="export-warning">Le rendu 4K demande beaucoup de mémoire et dépend des capacités de votre navigateur et de votre appareil.</small>}
-        {exporting ? <div className="export-progress"><div><span>Rendu en cours</span><b>{exportProgress}%</b></div><div className="export-progress-track"><i style={{width: exportProgress + "%"}}/></div></div> :
-          <div className="export-modal-actions"><button className="button button-outline" onClick={() => setShowExportModal(false)}>Annuler</button><button className="button button-primary" disabled={!visual.length} onClick={() => void exportMovie()}><Download size={15}/> Lancer l'export</button></div>}
-      </section>
-    </div>}
+    <ExportModal
+      open={showExportModal}
+      exporting={exporting}
+      progress={exportProgress}
+      fileBase={exportFileBase}
+      setFileBase={setExportFileBase}
+      resolution={exportResolution}
+      setResolution={setExportResolution}
+      fps={exportFps}
+      setFps={setExportFps}
+      format={exportFormat}
+      setFormat={setExportFormat}
+      hasVisual={visual.length > 0}
+      onClose={() => setShowExportModal(false)}
+      onExport={() => void exportMovie()}
+    />
     <main className="workspace">
       <aside className="media-panel">
         <div className="panel-heading"><span>{activeTool === "media" ? "MÉDIAS" : activeTool === "audio" ? "AUDIO" : activeTool === "text" ? "TEXTE" : activeTool === "transitions" ? "TRANSITIONS" : activeTool === "effects" ? "EFFETS" : "STICKERS"}</span><button className="icon-button" onClick={() => fileInput.current?.click()} title="Importer"><Plus size={18}/></button></div>
-        <nav className="studio-tools" aria-label="Outils du studio">
-          <button className={activeTool==="media"?"active":""} onClick={()=>setActiveTool("media")}><Film size={16}/> Médias</button>
-          <button className={activeTool==="audio"?"active":""} onClick={()=>setActiveTool("audio")}><Music2 size={16}/> Audio</button>
-          <button className={activeTool==="text"?"active":""} onClick={()=>setActiveTool("text")}><Type size={16}/> Texte</button>
-          <button className={activeTool==="transitions"?"active":""} onClick={()=>setActiveTool("transitions")}><Split size={16}/> Transitions</button>
-          <button className={activeTool==="effects"?"active":""} onClick={()=>setActiveTool("effects")}><WandSparkles size={16}/> Effets</button>
-          <button className={activeTool==="stickers"?"active":""} onClick={()=>setActiveTool("stickers")}><ImagePlus size={16}/> Stickers</button>
-        </nav>
+        <StudioToolNavigation activeTool={activeTool} onChange={setActiveTool}/>
         {(activeTool === "media" || activeTool === "audio") && <>
           <button className="import-card" onClick={() => fileInput.current?.click()}><Upload size={23}/><b>{activeTool === "audio" ? "Importer des sons" : "Importer des médias"}</b><small>{activeTool === "audio" ? "Musique et effets sonores" : "Vidéo, audio et images"}</small></button>
           {activeTool === "audio" && <button className={"voice-record-button "+(recording?"recording":"")} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()}>{recording ? "■ Arrêter l'enregistrement" : "● Enregistrer avec le micro"}</button>}
