@@ -442,9 +442,9 @@ export default function App() {
                 if (Math.abs(video.currentTime - desired) > .25) video.currentTime = desired;
                 void video.play().catch(() => undefined);
               }
-              if (video.readyState >= 2) drawVisualClip(ctx, c, video, canvas.width, canvas.height, zoom, time - c.start);
+              if (video.readyState >= 2) drawVisualClip(ctx, c, video, canvas.width, canvas.height, 1, time - c.start);
             } else {
-              drawVisualClip(ctx, c, source as HTMLImageElement, canvas.width, canvas.height, zoom, time - c.start);
+              drawVisualClip(ctx, c, source as HTMLImageElement, canvas.width, canvas.height, 1, time - c.start);
             }
           }
         }
@@ -739,7 +739,7 @@ export default function App() {
             <label>Température · {active.temperature ?? 0}<input type="range" min="-100" max="100" value={active.temperature ?? 0} onChange={e=>updateClip(active.id,{temperature:Number(e.target.value)})}/></label>
             <div className="flip-controls"><button className="button button-small" onClick={()=>updateClip(active.id,{flipX:!active.flipX})}>{active.flipX?"Miroir horizontal ✓":"Miroir horizontal"}</button><button className="button button-small" onClick={()=>updateClip(active.id,{flipY:!active.flipY})}>{active.flipY?"Miroir vertical ✓":"Miroir vertical"}</button></div>
           </>}
-          {(active.kind==="audio" || active.kind==="video") && <label>Vitesse · {active.speed ?? 1}×<input type="range" min=".25" max="3" step=".05" value={active.speed ?? 1} onChange={e=>updateClip(active.id,{speed:Number(e.target.value)})}/></label>}
+          {(active.kind==="audio" || active.kind==="video") && <label>Vitesse · {active.speed ?? 1}×<input type="range" min=".1" max="10" step=".1" value={active.speed ?? 1} onChange={e=>updateClip(active.id,{speed:Number(e.target.value)})}/></label>}
           {active.kind==="text" && <>
             <label>Texte<textarea value={active.text||""} onChange={e=>updateClip(active.id,{text:e.target.value,name:e.target.value||"Texte"})}/></label>
             <label>Taille du texte · {active.fontSize ?? 68}px<input type="range" min="12" max="220" step="1" value={active.fontSize ?? 68} onChange={e=>updateClip(active.id,{fontSize:Number(e.target.value)})}/></label>
