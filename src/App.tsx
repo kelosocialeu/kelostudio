@@ -597,7 +597,7 @@ export default function App() {
           <button className="icon-button play-button" onClick={() => { if (playhead >= duration) setPlayhead(0); setPlaying(v=>!v); }} title={playing?"Pause":"Lecture"}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>
           <span className="timecode">{fmt(playhead)} <i>/</i> {fmt(duration)}</span>
           <input className="scrubber" type="range" min="0" max={Math.max(duration,.1)} step=".01" value={Math.min(playhead,duration)} onChange={e => { setPlaying(false); setPlayhead(Number(e.target.value)); }}/>
-          <button className="icon-button" title="Ajouter un texte" onClick={addText}><Type size={18}/></button>
+          <button className="icon-button" title="Ajouter un texte" onClick={()=>addText()}><Type size={18}/></button>
           <button className="icon-button" title="Couper la séquence sélectionnée" onClick={splitSelected} disabled={!active || active.kind==="text"}><Scissors size={18}/></button>
         </div>
         <section className="timeline">
