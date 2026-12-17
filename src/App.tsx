@@ -169,7 +169,7 @@ export default function App() {
       }));
       setExported(null);
     };
-    const onUp = () => setTimelineDrag(null);
+    const onUp = () => { setTimelineDrag(null); endBatch(); };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
     window.addEventListener("pointercancel", onUp, { once: true });
@@ -764,11 +764,11 @@ export default function App() {
               </div>
               <div className={"track-lane "+(trackControls[kind].hidden?"track-hidden":"")} style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
                 {kind === "audio" && beatMarkers.map((time,index)=><i key={"beat-"+index} className="beat-marker" style={{left:`${time/Math.max(duration,5)*100}%`}} title={fmt(time)}/>)}
-                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if(trackControls[kind].locked || (e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
-                  <i className="clip-handle left" onPointerDown={e=>{if(trackControls[kind].locked)return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
+                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if(trackControls[kind].locked || (e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;beginBatch();beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
+                  <i className="clip-handle left" onPointerDown={e=>{if(trackControls[kind].locked)return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
                   <span>{c.kind==="text"?c.text:c.name}</span>
                   <div className="clip-controls"><button onClick={e=>{e.stopPropagation();moveClip(c.id,-1)}} title="Déplacer avant">‹</button><button onClick={e=>{e.stopPropagation();moveClip(c.id,1)}} title="Déplacer après">›</button></div>
-                  <i className="clip-handle right" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"right"});setSelected(c.id);}}/>
+                  <i className="clip-handle right" onPointerDown={e=>{e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"right"});setSelected(c.id);}}/>
                 </div>)}
                 <button className="playhead-line" style={{left:`${playhead/Math.max(duration,5)*100}%`}} onClick={()=>setPlayhead(playhead)} aria-label="Curseur de lecture"/>
               </div>
