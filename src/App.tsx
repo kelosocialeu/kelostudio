@@ -9,6 +9,7 @@ import { ExportModal } from "./components/export/ExportModal";
 import { StudioToolNavigation, type StudioTool } from "./components/layout/StudioToolNavigation";
 import { PropertiesPanel } from "./components/properties/PropertiesPanel";
 import { StudioMediaPanel } from "./components/media/StudioMediaPanel";
+import { StudioPreviewStage } from "./components/preview/StudioPreviewStage";
 import { TimelinePanel } from "./components/timeline/TimelinePanel";
 import type { TimelineDrag, TrackControlState } from "./state/projectModel";
 
@@ -75,8 +76,6 @@ export default function App() {
   const voiceRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<BlobPart[]>([]);
-  const canvasDragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number;originScale:number;originFontSize:number;mode:"move"|"resize"} | null>(null);
-  const [alignmentGuides, setAlignmentGuides] = useState({ x: false, y: false });
 
   const duration = useMemo(() => Math.max(0, ...clips.map(c => c.start + c.duration)), [clips]);
   const active = clips.find(c => c.id === selected) ?? null;
@@ -612,74 +611,21 @@ export default function App() {
       />
 
       <section className="edit-area">
-        <div className="preview-toolbar"><div><Clapperboard size={16}/> <b>Aperçu du montage</b></div><div className="preview-tools">
-          <select value={ratio} onChange={e => setRatio(e.target.value)} aria-label="Format vidéo"><option value="16:9">16:9 Paysage</option><option value="9:16">9:16 Portrait</option></select>
-          <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filtre"><option value="none">Original</option><option value="warm">Chaud</option><option value="mono">Noir et blanc</option><option value="cool">Froid</option></select>
-        </div></div>
-        <div className="preview-stage">
-          <div className={"preview-frame "+(ratio==="9:16"?"portrait":"")}>
-            <canvas ref={canvasRef} width={1920} height={1080}/>
-            <video ref={previewVideo} playsInline muted hidden/>
-            <audio ref={previewAudio} hidden/>
-            {active && (active.kind === "video" || active.kind === "image" || active.kind === "text") && <div
-              className="canvas-selection"
-              onPointerDown={event => {
-                const track = active.kind === "video" || active.kind === "image" ? "video" : "text";
-                if (trackControls[track].locked) return;
-                event.preventDefault();
-                const target = event.target as HTMLElement;
-                const mode = target.closest(".canvas-resize-handle") ? "resize" : "move";
-                event.currentTarget.setPointerCapture(event.pointerId);
-                const rect = event.currentTarget.getBoundingClientRect();
-                canvasDragRef.current = {
-                  id: active.id, startX: event.clientX, startY: event.clientY,
-                  originX: active.x ?? 0, originY: active.y ?? 0,
-                  originScale: active.scale ?? 1, originFontSize: active.fontSize ?? 68, mode
-                };
-                beginBatch();
-                setAlignmentGuides({ x: false, y: false });
-              }}
-              onPointerMove={event => {
-                const drag = canvasDragRef.current;
-                if (!drag) return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                const dx = (event.clientX - drag.startX) / Math.max(1, rect.width) * 100;
-                const dy = (event.clientY - drag.startY) / Math.max(1, rect.height) * 100;
-                if (drag.mode === "move") {
-                  let x = drag.originX + dx, y = drag.originY + dy;
-                  const xAnchor = [-25, 0, 25].sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))[0];
-                  const yAnchor = [-25, 0, 25].sort((a,b)=>Math.abs(a-y)-Math.abs(b-y))[0];
-                  const guideX = Math.abs(xAnchor-x) < 1.8, guideY = Math.abs(yAnchor-y) < 1.8;
-                  if (guideX) x = xAnchor;
-                  if (guideY) y = yAnchor;
-                  setAlignmentGuides({ x: guideX, y: guideY });
-                  setClips(previous => previous.map(clip => clip.id === drag.id ? { ...clip, x, y } : clip));
-                } else {
-                  const factor = Math.max(0.1, 1 + (dx + dy) / 100);
-                  setClips(previous => previous.map(clip => clip.id !== drag.id ? clip : clip.kind === "text"
-                    ? { ...clip, fontSize: Math.max(12, Math.min(300, drag.originFontSize * factor)) }
-                    : { ...clip, scale: Math.max(0.1, Math.min(5, drag.originScale * factor)) }));
-                }
-              }}
-              onPointerUp={event => {
-                if (canvasDragRef.current) {
-                  canvasDragRef.current = null;
-                  endBatch();
-                  setAlignmentGuides({ x: false, y: false });
-                  if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-                }
-              }}
-              onPointerCancel={() => { canvasDragRef.current = null; endBatch(); setAlignmentGuides({ x: false, y: false }); }}
-              aria-label="Déplacer ou redimensionner l'élément sélectionné"
-            >
-              {alignmentGuides.x && <i className="alignment-guide vertical"/>}
-              {alignmentGuides.y && <i className="alignment-guide horizontal"/>}
-              <span className="canvas-selection-name">{active.name}</span>
-              <span className="canvas-resize-handle" aria-label="Redimensionner"/>
-            </div>}
-            {!currentVisual && <div className="preview-placeholder"><div className="placeholder-logo">K</div><b>Votre création commence ici</b><span>Importez une vidéo ou une image pour commencer.</span></div>}
-          </div>
-        </div>
+        <StudioPreviewStage
+          active={active}
+          currentVisual={currentVisual}
+          ratio={ratio}
+          setRatio={setRatio}
+          filter={filter}
+          setFilter={setFilter}
+          canvasRef={canvasRef}
+          previewVideoRef={previewVideo}
+          previewAudioRef={previewAudio}
+          trackControls={trackControls}
+          setClips={setClips}
+          beginBatch={beginBatch}
+          endBatch={endBatch}
+        />
         <div className="transport">
           <button className="icon-button play-button" onClick={() => { if (playhead >= duration) setPlayhead(0); setPlaying(v=>!v); }} title={playing?"Pause":"Lecture"}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>
           <span className="timecode">{fmt(playhead)} <i>/</i> {fmt(duration)}</span>
