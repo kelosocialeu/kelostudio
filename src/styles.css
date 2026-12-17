@@ -57,3 +57,12 @@
 .properties-content label:has(input[type="range"]){gap:8px}
 .clip{touch-action:pan-y}
 @media(max-width:700px){.properties-content{max-height:none}}
+
+.clip{user-select:none;cursor:grab}
+.clip:active{cursor:grabbing}
+.clip-handle{position:absolute;top:0;bottom:0;width:7px;z-index:4;background:#ffffff55;cursor:ew-resize}
+.clip-handle.left{left:0;border-radius:5px 0 0 5px}
+.clip-handle.right{right:0;border-radius:0 5px 5px 0}
+.timeline-zoom{display:flex;align-items:center;gap:8px;color:#9294a2;font-size:9px}
+.timeline-zoom input{width:100px;accent-color:#7772ff}
+.timeline-footer{align-items:center}
