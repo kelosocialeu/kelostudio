@@ -2,27 +2,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioLines, Check, Clapperboard, Download, Film, ImagePlus,
   LogIn, LogOut, Music2, Pause, Play, Plus, Scissors, Settings2, Split,
-  Trash2, Type, Upload, Video, WandSparkles
+  Trash2, Type, Upload, Video, WandSparkles, Undo2, Redo2
 } from "lucide-react";
 import { connectToAccount, publishVideo, type StudioSession } from "./lib/atproto";
 
-type Kind = "video" | "image" | "audio" | "text";
-type Clip = {
-  id: string; kind: Kind; name: string; url?: string; file?: File;
-  start: number; duration: number; trimStart: number; trimEnd: number;
-  text?: string; volume?: number; color?: string; fadeIn?: number; fadeOut?: number;
-  scale?: number; x?: number; y?: number; rotation?: number; opacity?: number; speed?: number;
-  fontSize?: number; fontFamily?: string; fontWeight?: string; textAlign?: CanvasTextAlign;
-  textBackground?: string; outlineColor?: string; outlineWidth?: number; shadow?: boolean;
-  animation?: "none" | "fade" | "pop" | "slide"; effect?: "none" | "warm" | "mono" | "cool" | "blur" | "vintage";
-};
+import type { Clip, ClipKind as Kind } from "./state/projectModel";
+import { useHistoryState } from "./state/useHistoryState";
+import { useProjectPersistence } from "./state/useProjectPersistence";
+import { snapClipStart } from "./engine/timeline/timelineEngine";
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n: number) => `${Math.floor(n / 60).toString().padStart(2, "0")}:${Math.floor(n % 60).toString().padStart(2, "0")}`;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 export default function App() {
-  const [clips, setClips] = useState<Clip[]>([]);
+  const clipHistory = useHistoryState<Clip[]>([]);
+  const { state: clips, setState: setClips, replaceState: replaceClips, undo, redo, canUndo, canRedo } = clipHistory;
   const [selected, setSelected] = useState<string | null>(null);
+  const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected);
   const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
   const [timelineScale, setTimelineScale] = useState(1);
   const [playhead, setPlayhead] = useState(0);
@@ -62,6 +58,30 @@ export default function App() {
   const textClips = clips.filter(c => c.kind === "text");
   const currentVisual = visual.find(c => playhead >= c.start && playhead < c.start + c.duration) ?? null;
   const currentText = textClips.filter(c => playhead >= c.start && playhead < c.start + c.duration);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = !!target && (target.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target.tagName));
+      if (typing) return;
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+        return;
+      }
+      if (modifier && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); return; }
+      if (event.code === "Space") { event.preventDefault(); setPlaying(value => !value); return; }
+      if (event.key.toLowerCase() === "s" || (modifier && event.key.toLowerCase() === "b")) {
+        event.preventDefault(); splitSelected(); return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && selected) {
+        event.preventDefault(); removeClip(selected);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo, selected, clips, playhead, playing]);
 
   useEffect(() => {
     return () => {
@@ -113,7 +133,10 @@ export default function App() {
       const delta = (event.clientX - timelineDrag.startX) / timelineDrag.laneWidth * timelineDrag.timelineDuration;
       setClips(prev => prev.map(clip => {
         if (clip.id !== timelineDrag.id) return clip;
-        if (timelineDrag.mode === "move") return { ...clip, start: Math.max(0, timelineDrag.start + delta) };
+        if (timelineDrag.mode === "move") {
+          const candidate = Math.max(0, timelineDrag.start + delta);
+          return { ...clip, start: snapClipStart(candidate, clip.id, prev, playhead, 0.12) };
+        }
         if (timelineDrag.mode === "left") {
           const nextStart = clamp(timelineDrag.start + delta, 0, timelineDrag.start + timelineDrag.duration - .1);
           const shift = nextStart - timelineDrag.start;
@@ -445,7 +468,11 @@ export default function App() {
         {session && <div className="profile-bubble" title={"Connecté : @" + session.handle}>{profileAvatar ? <img src={profileAvatar} alt={"Photo de profil de @" + session.handle}/> : <span>{session.handle.slice(0,1).toUpperCase()}</span>}<span className="profile-handle">@{session.handle}</span></div>}
       </div>
       <div className="top-actions">
-        <span className="privacy"><span className="privacy-dot"/> Montage local · sans base de données</span>
+        <span className="privacy"><span className="privacy-dot"/>{projectReady ? "Sauvegarde locale active" : "Chargement du projet local"}</span>
+        <div className="history-actions">
+          <button className="button button-outline" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled={!canUndo} onClick={undo}><Undo2 size={15}/></button>
+          <button className="button button-outline" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled={!canRedo} onClick={redo}><Redo2 size={15}/></button>
+        </div>
         {session ? <button className="button button-outline" onClick={() => { setSession(null); setProfileAvatar(""); setShowLogin(true); setError(""); }}><LogOut size={15}/> Déconnexion</button> :
           <button className="button button-outline" onClick={() => setShowLogin(true)}><LogIn size={16}/> Connexion</button>}
         <button className="button button-primary" disabled={exporting || !visual.length} onClick={() => void exportMovie()}>{exporting ? <><span className="spinner"/> Export {exportProgress}%</> : <><Download size={16}/> Exporter</>}</button>

@@ -66,3 +66,9 @@
 .timeline-zoom{display:flex;align-items:center;gap:8px;color:#9294a2;font-size:9px}
 .timeline-zoom input{width:100px;accent-color:#7772ff}
 .timeline-footer{align-items:center}
+
+/* Project history toolbar */
+.history-actions{display:flex;align-items:center;gap:5px}
+.history-actions .button{width:34px;height:34px;padding:0;justify-content:center}
+.history-actions .button:disabled{opacity:.3}
+@media(max-width:700px){.history-actions{order:3}.history-actions .button{width:30px;height:30px}}
