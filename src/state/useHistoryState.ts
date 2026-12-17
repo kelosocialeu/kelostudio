@@ -7,7 +7,7 @@ export function useHistoryState<T>(initialValue: T) {
   const [state, setReactState] = useState<T>(initialValue);
   const stateRef = useRef(state);
   const past = useRef<T[]>([]);
-  const future = useRef<T[]>([]);
+  const future = useRef<T[]>([]);\n  const batchStart = useRef<{ value: T } | null>(null);
   const [revision, setRevision] = useState(0);
 
   const setState = useCallback<Dispatch<SetStateAction<T>>>((action) => {
@@ -29,6 +29,20 @@ export function useHistoryState<T>(initialValue: T) {
     past.current = [];
     future.current = [];
     setRevision(value => value + 1);
+  }, []);
+
+  const beginBatch = useCallback(() => {
+    if (!batchStart.current) batchStart.current = { value: stateRef.current };
+  }, []);
+
+  const endBatch = useCallback(() => {
+    const initial = batchStart.current?.value;
+    batchStart.current = null;
+    if (initial !== undefined && !Object.is(initial, stateRef.current)) {
+      past.current = [...past.current.slice(-(HISTORY_LIMIT - 1)), initial];
+      future.current = [];
+      setRevision(value => value + 1);
+    }
   }, []);
 
   const undo = useCallback(() => {

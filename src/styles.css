@@ -103,3 +103,10 @@
 .track-controls button:hover{border-color:#7378ff;color:#fff}
 .track-hidden{opacity:.35}
 @media(max-width:700px){.export-options{grid-template-columns:1fr}.export-modal{padding:25px 19px}.studio-tools{grid-template-columns:repeat(6,minmax(0,1fr))}.studio-tools button{font-size:8px;min-height:48px}}
+
+.canvas-selection{position:absolute;inset:0;z-index:5;border:1px dashed #8190ff;touch-action:none;cursor:move;pointer-events:auto}
+.canvas-selection-name{position:absolute;top:6px;left:6px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;border-radius:5px;background:#1a1d32d9;color:#dfe3ff;font-size:9px;pointer-events:none}
+.canvas-resize-handle{position:absolute;right:-5px;bottom:-5px;width:13px;height:13px;border:2px solid #fff;border-radius:3px;background:#687bff;cursor:nwse-resize}
+.alignment-guide{position:absolute;display:block;pointer-events:none;background:#8b9cff;box-shadow:0 0 5px #8b9cff}
+.alignment-guide.vertical{top:0;bottom:0;left:50%;width:1px}
+.alignment-guide.horizontal{left:0;right:0;top:50%;height:1px}

@@ -16,7 +16,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 export default function App() {
   const clipHistory = useHistoryState<Clip[]>([]);
-  const { state: clips, setState: setClips, replaceState: replaceClips, undo, redo, canUndo, canRedo } = clipHistory;
+  const { state: clips, setState: setClips, replaceState: replaceClips, undo, redo, beginBatch, endBatch, canUndo, canRedo } = clipHistory;
   const [selected, setSelected] = useState<string | null>(null);
   const projectReady = useProjectPersistence(clips, replaceClips, selected, setSelected);
   const [timelineDrag, setTimelineDrag] = useState<{id:string;startX:number;start:number;duration:number;trimStart:number;laneWidth:number;timelineDuration:number;mode:"move"|"left"|"right"} | null>(null);
@@ -61,6 +61,8 @@ export default function App() {
   const objectUrls = useRef<string[]>([]);
   const startedAt = useRef(0);
   const startPosition = useRef(0);
+  const canvasDragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number;originScale:number;originFontSize:number;mode:"move"|"resize"} | null>(null);
+  const [alignmentGuides, setAlignmentGuides] = useState({ x: false, y: false });
 
   const duration = useMemo(() => Math.max(0, ...clips.map(c => c.start + c.duration)), [clips]);
   const active = clips.find(c => c.id === selected) ?? null;
@@ -590,6 +592,62 @@ export default function App() {
             <canvas ref={canvasRef} width={1920} height={1080}/>
             <video ref={previewVideo} playsInline muted hidden/>
             <audio ref={previewAudio} hidden/>
+            {active && (active.kind === "video" || active.kind === "image" || active.kind === "text") && <div
+              className="canvas-selection"
+              onPointerDown={event => {
+                const track = active.kind === "video" || active.kind === "image" ? "video" : "text";
+                if (trackControls[track].locked) return;
+                event.preventDefault();
+                const target = event.target as HTMLElement;
+                const mode = target.closest(".canvas-resize-handle") ? "resize" : "move";
+                event.currentTarget.setPointerCapture(event.pointerId);
+                const rect = event.currentTarget.getBoundingClientRect();
+                canvasDragRef.current = {
+                  id: active.id, startX: event.clientX, startY: event.clientY,
+                  originX: active.x ?? 0, originY: active.y ?? 0,
+                  originScale: active.scale ?? 1, originFontSize: active.fontSize ?? 68, mode
+                };
+                beginBatch();
+                setAlignmentGuides({ x: false, y: false });
+              }}
+              onPointerMove={event => {
+                const drag = canvasDragRef.current;
+                if (!drag) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const dx = (event.clientX - drag.startX) / Math.max(1, rect.width) * 100;
+                const dy = (event.clientY - drag.startY) / Math.max(1, rect.height) * 100;
+                if (drag.mode === "move") {
+                  let x = drag.originX + dx, y = drag.originY + dy;
+                  const xAnchor = [-25, 0, 25].sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))[0];
+                  const yAnchor = [-25, 0, 25].sort((a,b)=>Math.abs(a-y)-Math.abs(b-y))[0];
+                  const guideX = Math.abs(xAnchor-x) < 1.8, guideY = Math.abs(yAnchor-y) < 1.8;
+                  if (guideX) x = xAnchor;
+                  if (guideY) y = yAnchor;
+                  setAlignmentGuides({ x: guideX, y: guideY });
+                  setClips(previous => previous.map(clip => clip.id === drag.id ? { ...clip, x, y } : clip));
+                } else {
+                  const factor = Math.max(0.1, 1 + (dx + dy) / 100);
+                  setClips(previous => previous.map(clip => clip.id !== drag.id ? clip : clip.kind === "text"
+                    ? { ...clip, fontSize: Math.max(12, Math.min(300, drag.originFontSize * factor)) }
+                    : { ...clip, scale: Math.max(0.1, Math.min(5, drag.originScale * factor)) }));
+                }
+              }}
+              onPointerUp={event => {
+                if (canvasDragRef.current) {
+                  canvasDragRef.current = null;
+                  endBatch();
+                  setAlignmentGuides({ x: false, y: false });
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+                }
+              }}
+              onPointerCancel={() => { canvasDragRef.current = null; endBatch(); setAlignmentGuides({ x: false, y: false }); }}
+              aria-label="Déplacer ou redimensionner l'élément sélectionné"
+            >
+              {alignmentGuides.x && <i className="alignment-guide vertical"/>}
+              {alignmentGuides.y && <i className="alignment-guide horizontal"/>}
+              <span className="canvas-selection-name">{active.name}</span>
+              <span className="canvas-resize-handle" aria-label="Redimensionner"/>
+            </div>}
             {!currentVisual && <div className="preview-placeholder"><div className="placeholder-logo">K</div><b>Votre création commence ici</b><span>Importez une vidéo ou une image pour commencer.</span></div>}
           </div>
         </div>
