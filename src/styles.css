@@ -122,3 +122,7 @@
 .background-presets{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 10px}
 .background-presets span{width:100%;color:#9294a4;font-size:9px}
 .background-presets button{flex:1;min-width:40px;padding:6px 4px;border:1px solid #393b48;border-radius:6px;background:#22242d;color:#d9dbe5;font-size:9px}
+
+.beat-detect-button{margin:0 12px 10px;padding:9px;border:1px solid #5b4b83;border-radius:8px;background:#29233b;color:#d8c6ff;font-size:10px}
+.beat-detect-button:disabled{opacity:.35}
+.beat-marker{position:absolute;z-index:5;top:0;bottom:0;width:2px;background:#f4c86a;box-shadow:0 0 5px #f4c86a88;pointer-events:none}

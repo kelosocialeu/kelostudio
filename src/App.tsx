@@ -10,6 +10,7 @@ import type { Clip, ClipKind as Kind } from "./state/projectModel";
 import { useHistoryState } from "./state/useHistoryState";
 import { useProjectPersistence } from "./state/useProjectPersistence";
 import { snapClipStart, splitClipAt } from "./engine/timeline/timelineEngine";
+import { detectAudioBeats } from "./engine/audio/beatDetection";
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n: number) => `${Math.floor(n / 60).toString().padStart(2, "0")}:${Math.floor(n % 60).toString().padStart(2, "0")}`;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -50,6 +51,7 @@ export default function App() {
   const [postText, setPostText] = useState("");
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [beatMarkers, setBeatMarkers] = useState<number[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [volume, setVolume] = useState(1);
@@ -170,6 +172,7 @@ export default function App() {
     const onUp = () => setTimelineDrag(null);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointercancel", onUp, { once: true });
     return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
   }, [timelineDrag, snapEnabled, playhead]);
 
@@ -295,7 +298,24 @@ export default function App() {
     const clip: Clip = { id: uid(), kind: "text", name: content || "Texte", text: content || "Texte", start: playhead, duration: 3, trimStart: 0, trimEnd: 3, color: "#ffffff", fontSize: 68, fontFamily: "Inter, Arial, sans-serif", fontWeight: "bold", textAlign: "center", outlineColor: "#000000", outlineWidth: 7, opacity: 1, animation: "none", textBackground: "transparent" };
     setClips(prev => [...prev, clip]); setSelected(clip.id); setExported(null);
   }
-  async function startVoiceRecording() {
+  async function detectSelectedBeats() {
+    if (!active || active.kind !== "audio") {
+      setError("Sélectionnez d'abord un clip audio dans la timeline.");
+      return;
+    }
+    try {
+      setNotice("Analyse des battements audio…");
+      const source = active.file || (active.url ? await fetch(active.url).then(response => response.blob()) : null);
+      if (!source) throw new Error("Le fichier audio source est introuvable.");
+      const beats = await detectAudioBeats(source);
+      setBeatMarkers(beats.filter(time => time <= active.duration).map(time => active.start + time));
+      setNotice(beats.length + " marqueur(s) rythmique(s) détecté(s).");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Analyse audio impossible.");
+    }
+  }
+
+    async function startVoiceRecording() {
     if (!navigator.mediaDevices?.getUserMedia || !("MediaRecorder" in window)) {
       setError("L'enregistrement vocal n'est pas pris en charge par ce navigateur.");
       return;
@@ -631,6 +651,7 @@ export default function App() {
         {(activeTool === "media" || activeTool === "audio") && <>
           <button className="import-card" onClick={() => fileInput.current?.click()}><Upload size={23}/><b>{activeTool === "audio" ? "Importer des sons" : "Importer des médias"}</b><small>{activeTool === "audio" ? "Musique et effets sonores" : "Vidéo, audio et images"}</small></button>
           {activeTool === "audio" && <button className={"voice-record-button "+(recording?"recording":"")} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()}>{recording ? "■ Arrêter l'enregistrement" : "● Enregistrer avec le micro"}</button>}
+          {activeTool === "audio" && <button className="beat-detect-button" disabled={!active || active.kind !== "audio"} onClick={()=>void detectSelectedBeats()}>Détecter les battements du clip sélectionné</button>}
           {activeTool === "media" && <div className="background-presets"><span>Fonds de couleur</span><button onClick={()=>addBackground("black")}>Noir</button><button onClick={()=>addBackground("white")}>Blanc</button><button onClick={()=>addBackground("blue")}>Bleu</button><button onClick={()=>addBackground("violet")}>Dégradé</button></div>}
           <input ref={fileInput} hidden type="file" accept={activeTool === "audio" ? "audio/*" : "video/*,audio/*,image/*"} multiple onChange={e => { if (e.target.files) void importFiles(e.target.files); e.target.value = ""; }}/>
           <div className="media-list">
@@ -742,7 +763,8 @@ export default function App() {
                 </span>
               </div>
               <div className={"track-lane "+(trackControls[kind].hidden?"track-hidden":"")} style={{minWidth:`${Math.max(500,duration*45*timelineScale)}px`}}>
-                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if(trackControls[kind].locked || (e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
+                {kind === "audio" && beatMarkers.map((time,index)=><i key={"beat-"+index} className="beat-marker" style={{left:`${time/Math.max(duration,5)*100}%`}} title={fmt(time)}/>)}
+                {clips.filter(c => kind==="video"?c.kind==="video"||c.kind==="image":c.kind===kind).map(c=><div key={c.id} className={"clip "+kind+(selected===c.id?" selected":"")} style={{left:`${c.start/Math.max(duration,5)*100}%`,width:`${Math.max(2,c.duration/Math.max(duration,5)*100)}%`}} onPointerDown={e=>{if(trackControls[kind].locked || (e.target as HTMLElement).closest("button"))return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.getBoundingClientRect().width||1;beginBatch();setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"move"});setSelected(c.id);}} title={c.name}>
                   <i className="clip-handle left" onPointerDown={e=>{if(trackControls[kind].locked)return;e.stopPropagation();const laneWidth=e.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width||1;setTimelineDrag({id:c.id,startX:e.clientX,start:c.start,duration:c.duration,trimStart:c.trimStart,laneWidth,timelineDuration:Math.max(duration,5),mode:"left"});setSelected(c.id);}}/>
                   <span>{c.kind==="text"?c.text:c.name}</span>
                   <div className="clip-controls"><button onClick={e=>{e.stopPropagation();moveClip(c.id,-1)}} title="Déplacer avant">‹</button><button onClick={e=>{e.stopPropagation();moveClip(c.id,1)}} title="Déplacer après">›</button></div>
