@@ -42,3 +42,18 @@
 .login-modal>small{display:block;margin-top:18px;color:#7f8291;font-size:10px}
 .login-error{margin:0;color:#ff9da7;font-size:11px;line-height:1.5}
 @media(max-width:700px){.top-left{gap:8px}.profile-bubble{max-width:145px;padding-right:8px}.profile-handle{max-width:85px}.login-modal{padding:26px 20px}}
+
+
+/* Advanced editor controls */
+.properties-content select,.preview-tools select{
+  width:100%;padding:8px 9px;border:1px solid #393b48;border-radius:7px;
+  background:#22242d;color:#f3f3f6;outline:none;font-size:11px;
+}
+.properties-content select:focus{border-color:#687bff;box-shadow:0 0 0 3px #687bff20}
+.properties-content input[type="range"]{accent-color:#7772ff;cursor:pointer}
+.properties-content label{line-height:1.35}
+.properties-content input[type="color"]{cursor:pointer}
+.properties-content{overflow-y:auto;max-height:calc(100vh - 190px);scrollbar-width:thin}
+.properties-content label:has(input[type="range"]){gap:8px}
+.clip{touch-action:pan-y}
+@media(max-width:700px){.properties-content{max-height:none}}
