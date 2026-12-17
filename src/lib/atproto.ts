@@ -105,18 +105,7 @@ export async function connectToAccount(identifierInput: string, password: string
   }
 }
 
-export async function connectWithKeloIdSession(session: {accessJwt:string;refreshJwt:string;handle:string;did:string;pdsUrl:string}): Promise<StudioSession> {
-  if (!session?.accessJwt || !session?.refreshJwt || !session?.handle || !session?.did || !session?.pdsUrl) throw new Error("Session Kelo ID incomplète.");
-  const pdsUrl = new URL(session.pdsUrl);
-  if (pdsUrl.protocol !== "https:") throw new Error("Le PDS de la session Kelo ID n'est pas sécurisé.");
-  const agent = new BskyAgent({ service: loginServiceForPds(pdsUrl.origin) });
-  await agent.resumeSession({ accessJwt: session.accessJwt, refreshJwt: session.refreshJwt, active: true, handle: session.handle, did: session.did });
-  const verified = await agent.api.com.atproto.server.getSession();
-  if (verified.data.did !== session.did) throw new Error("La session Kelo ID ne correspond pas au compte confirmé.");
-  return { agent, did: verified.data.did, handle: verified.data.handle, pdsUrl: pdsUrl.origin };
-}
-
-async function toMp4(file: Blob): Promise<Blob> {
+export async function convertToMp4(file: Blob): Promise<Blob> {
   if (file.type === "video/mp4") return file;
   const ffmpeg = new FFmpeg();
   const base = "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd";
@@ -133,7 +122,7 @@ async function toMp4(file: Blob): Promise<Blob> {
 export async function publishVideo(session: StudioSession, file: Blob, text: string, aspectRatio: { width: number; height: number }, videoService = "https://video.bsky.app") {
   if (!file.type.startsWith("video/")) throw new Error("Le fichier exporté n'est pas une vidéo.");
   if (file.size > 100 * 1024 * 1024) throw new Error("La vidéo dépasse la limite de 100 Mo.");
-  const mp4 = await toMp4(file);
+  const mp4 = await convertToMp4(file);
   if (mp4.size > 100 * 1024 * 1024) throw new Error("La vidéo convertie dépasse la limite de 100 Mo.");
   const url = new URL("/xrpc/com.atproto.video.uploadVideo", videoService);
   url.searchParams.set("videoName", "kelo-studio-" + Date.now());

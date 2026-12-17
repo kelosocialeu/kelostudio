@@ -18,7 +18,9 @@ Build de production : `npm run build`.
 - Positionnement, sélection, suppression, déplacement par permutation et découpage d'un clip.
 - Réglage des points d'entrée/sortie, durée, volume et texte.
 - Prévisualisation, formats paysage 16:9 et portrait 9:16.
-- Export local WebM par MediaRecorder, sans envoyer les médias sur un serveur.
+- Export local WebM ou MP4, avec choix de résolution (720p, 1080p, 4K) et fréquence (24, 30 ou 60 FPS), selon les capacités du navigateur.
+- Sauvegarde automatique du projet et des médias dans IndexedDB.
+- Historique Annuler / Rétablir (Ctrl+Z / Ctrl+Y).
 - Connexion AT Protocol avec mot de passe d'application ; session gardée uniquement en mémoire de l'onglet.
 - Publication vidéo via le service vidéo AT Protocol puis création d'un post sur le compte connecté.
 
@@ -28,7 +30,7 @@ La connexion utilise un mot de passe d'application AT Protocol, jamais le mot de
 
 ## Confidentialité
 
-Aucune base de données, aucun compte Kelo Studio, aucune sauvegarde de projet. Les fichiers restent dans la mémoire du navigateur jusqu'à fermeture ou rechargement de l'onglet. La session AT Protocol n'est pas persistée dans localStorage, IndexedDB ou cookies par l'application.
+Aucun compte Kelo Studio et aucune base de données distante. Le projet et les médias importés sont sauvegardés localement dans IndexedDB sur cet appareil. La session AT Protocol n'est pas persistée dans localStorage, IndexedDB ou cookies par l'application.
 
 ## Limites à valider avant production
 

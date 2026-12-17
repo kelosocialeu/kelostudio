@@ -4,7 +4,7 @@ import {
   LogIn, LogOut, Music2, Pause, Play, Plus, Scissors, Settings2, Split,
   Trash2, Type, Upload, Video, WandSparkles, Undo2, Redo2
 } from "lucide-react";
-import { connectToAccount, publishVideo, type StudioSession } from "./lib/atproto";
+import { connectToAccount, publishVideo, convertToMp4, type StudioSession } from "./lib/atproto";
 
 import type { Clip, ClipKind as Kind } from "./state/projectModel";
 import { useHistoryState } from "./state/useHistoryState";
@@ -26,7 +26,12 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [exported, setExported] = useState<Blob | null>(null);
-  const [exportName, setExportName] = useState("kelo-studio.mp4");
+  const [exportName, setExportName] = useState("kelo-studio.webm");
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportResolution, setExportResolution] = useState("1080p");
+  const [exportFps, setExportFps] = useState(30);
+  const [exportFormat, setExportFormat] = useState<"webm" | "mp4">("webm");
+  const [exportFileBase, setExportFileBase] = useState("kelo-studio");
   const [filter, setFilter] = useState("none");
   const [ratio, setRatio] = useState("16:9");
   const [session, setSession] = useState<StudioSession | null>(null);
@@ -296,11 +301,12 @@ export default function App() {
     if (!("MediaRecorder" in window) || !canvasRef.current?.captureStream) { setError("L'export vidéo n'est pas pris en charge par ce navigateur. Essayez Chrome ou Edge."); return; }
     setExporting(true); setError(""); setExportProgress(0); setPlaying(false);
     const canvas = document.createElement("canvas");
-    canvas.width = ratio === "9:16" ? 1080 : 1920;
-    canvas.height = ratio === "9:16" ? 1920 : 1080;
+    const outputHeight = exportResolution === "720p" ? 720 : exportResolution === "4k" ? 2160 : 1080;
+    canvas.width = ratio === "9:16" ? Math.round(outputHeight * 9 / 16) : Math.round(outputHeight * 16 / 9);
+    canvas.height = outputHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) { setExporting(false); setError("Impossible de préparer le rendu vidéo."); return; }
-    const stream = canvas.captureStream(30);
+    const stream = canvas.captureStream(exportFps);
     let audioContext: AudioContext | null = null;
     let audioDestination: MediaStreamAudioDestinationNode | null = null;
     const audioElements: HTMLAudioElement[] = [];
@@ -318,8 +324,10 @@ export default function App() {
         });
         audioDestination.stream.getAudioTracks().forEach(t => stream.addTrack(t));
       }
-      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus") ? "video/webm;codecs=vp9,opus" : "video/webm";
-      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+      const nativeMp4 = exportFormat === "mp4" && MediaRecorder.isTypeSupported("video/mp4");
+      const mime = nativeMp4 ? "video/mp4" : MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus") ? "video/webm;codecs=vp9,opus" : "video/webm";
+      const bitrates: Record<string, number> = { "720p": 5_000_000, "1080p": 8_000_000, "4k": 20_000_000 };
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrates[exportResolution] || 8_000_000 });
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       const finished = new Promise<Blob>((resolve, reject) => {
@@ -417,10 +425,16 @@ export default function App() {
       });
       audioElements.forEach(el => el.pause());
       recorder.stop();
-      const blob = await finished;
+      let blob = await finished;
+      if (exportFormat === "mp4" && !blob.type.includes("mp4")) {
+        setNotice("Conversion MP4 en cours…");
+        blob = await convertToMp4(blob);
+      }
       setExported(blob);
-      setExportName("kelo-studio-" + new Date().toISOString().slice(0,10) + ".webm");
+      const safeBase = (exportFileBase.trim() || "kelo-studio").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+      setExportName(safeBase + "." + (blob.type.includes("mp4") ? "mp4" : "webm"));
       setNotice("Export terminé. Votre vidéo est prête à être téléchargée ou publiée.");
+      setShowExportModal(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "L'export a échoué.");
     } finally {
@@ -434,7 +448,7 @@ export default function App() {
   function downloadExport() {
     if (!exported) return;
     const url = URL.createObjectURL(exported);
-    const a = document.createElement("a"); a.href = url; a.download = exportName.replace(/\.mp4$/i, ".webm"); a.click();
+    const a = document.createElement("a"); a.href = url; a.download = exportName; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -475,7 +489,7 @@ export default function App() {
         </div>
         {session ? <button className="button button-outline" onClick={() => { setSession(null); setProfileAvatar(""); setShowLogin(true); setError(""); }}><LogOut size={15}/> Déconnexion</button> :
           <button className="button button-outline" onClick={() => setShowLogin(true)}><LogIn size={16}/> Connexion</button>}
-        <button className="button button-primary" disabled={exporting || !visual.length} onClick={() => void exportMovie()}>{exporting ? <><span className="spinner"/> Export {exportProgress}%</> : <><Download size={16}/> Exporter</>}</button>
+        <button className="button button-primary" disabled={exporting || !visual.length} onClick={() => setShowExportModal(true)}>{exporting ? <><span className="spinner"/> Export {exportProgress}%</> : <><Download size={16}/> Exporter</>}</button>
       </div>
     </header>
 
@@ -496,6 +510,23 @@ export default function App() {
       </section>
     </div>}
     
+    {showExportModal && <div className="export-overlay" onMouseDown={e => { if (e.target === e.currentTarget && !exporting) setShowExportModal(false); }}>
+      <section className="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
+        <button className="login-close" aria-label="Fermer" disabled={exporting} onClick={() => setShowExportModal(false)}>×</button>
+        <span className="export-modal-icon"><Download size={22}/></span>
+        <h2 id="export-title">Exporter votre vidéo</h2>
+        <p>Choisissez les paramètres de rendu. Le traitement s'effectue dans votre navigateur.</p>
+        <label>Nom du fichier<input value={exportFileBase} onChange={e => setExportFileBase(e.target.value)} placeholder="kelo-studio"/></label>
+        <div className="export-options">
+          <label>Résolution<select value={exportResolution} onChange={e => setExportResolution(e.target.value)}><option value="720p">HD · 720p</option><option value="1080p">Full HD · 1080p</option><option value="4k">4K · 2160p</option></select></label>
+          <label>Images par seconde<select value={exportFps} onChange={e => setExportFps(Number(e.target.value))}><option value={24}>24 FPS</option><option value={30}>30 FPS</option><option value={60}>60 FPS</option></select></label>
+          <label>Format<select value={exportFormat} onChange={e => setExportFormat(e.target.value as "webm" | "mp4")}><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
+        </div>
+        {exportResolution === "4k" && <small className="export-warning">Le rendu 4K demande beaucoup de mémoire et dépend des capacités de votre navigateur et de votre appareil.</small>}
+        {exporting ? <div className="export-progress"><div><span>Rendu en cours</span><b>{exportProgress}%</b></div><div className="export-progress-track"><i style={{width: exportProgress + "%"}}/></div></div> :
+          <div className="export-modal-actions"><button className="button button-outline" onClick={() => setShowExportModal(false)}>Annuler</button><button className="button button-primary" disabled={!visual.length} onClick={() => void exportMovie()}><Download size={15}/> Lancer l'export</button></div>}
+      </section>
+    </div>}
     <main className="workspace">
       <aside className="media-panel">
         <div className="panel-heading"><span>MÉDIATHÈQUE</span><button className="icon-button" onClick={() => fileInput.current?.click()} title="Importer"><Plus size={18}/></button></div>
