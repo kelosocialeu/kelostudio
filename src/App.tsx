@@ -574,7 +574,7 @@ export default function App() {
 
   return <div className="studio">
     <header className="topbar">
-      <div className="top-left"><a className="brand" href="#" aria-label="Kelo Studio"><span className="brand-mark">K</span><span>kelo<span className="brand-light">studio</span></span></a>
+      <div className="top-left"><a className="brand" href="#" aria-label="Kelo Studio"><img className="brand-logo" src="https://kelosocial.sirv.com/Logo%20vide%CC%81o%20KeloStudio%20en%20de%CC%81grade%CC%81%20vibrant.png" alt="Logo KeloStudio"/><span>kelo<span className="brand-light">studio</span></span></a>
         {session && <div className="profile-bubble" title={"Connecté : @" + session.handle}>{profileAvatar ? <img src={profileAvatar} alt={"Photo de profil de @" + session.handle}/> : <span>{session.handle.slice(0,1).toUpperCase()}</span>}<span className="profile-handle">@{session.handle}</span></div>}
       </div>
       <div className="top-actions">
@@ -592,7 +592,7 @@ export default function App() {
     {showLogin && !session && <div className="login-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setShowLogin(false); }}>
       <section className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
         <button className="login-close" aria-label="Fermer" onClick={() => setShowLogin(false)}>×</button>
-        <span className="login-logo">K</span>
+        <img className="login-logo-image" src="https://kelosocial.sirv.com/Logo%20vide%CC%81o%20KeloStudio%20en%20de%CC%81grade%CC%81%20vibrant.png" alt="Logo KeloStudio"/>
         <h2 id="login-title">Connexion à Kelo Social</h2>
         <p>Utilisez les mêmes identifiants que sur Kelo Social. Votre session reste uniquement dans cet onglet.</p>
         <form className="login-form" onSubmit={e => { e.preventDefault(); void login(); }}>
